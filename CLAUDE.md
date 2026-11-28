@@ -11,7 +11,7 @@ of light levels — ARE allowed, each with a comment saying where/how it was mea
 
 Read NOTES.md for verified packet formats.
 
-## Status (updated 2026-11-27, daily cloud run)
+## Status (updated 2026-11-28, daily cloud run)
 - Done & working: crates/nbt, crates/data (tables generated from ./data at build time),
   crates/protocol (framing, compression, varints, NBT, text), crates/probe (joins a server and
   dumps packets; `basalt-probe proxy LISTEN TARGET DUMPDIR` logs both directions).
@@ -123,10 +123,13 @@ Half-done work (unmerged branches, pushed to origin):
   yet send onlookers entity.player.splash (cat 7, vol 0.2 x speed). pr_ready not run on the branch.
 - worktree-agent-a8aab1358eb6aafd2 — WIP m8_portal_place measurement scenario for vanilla's exit-portal build rule (no fix yet).
 
-Next steps for a fresh session, in order (updated 2026-11-26 by the daily cloud run):
+Next steps for a fresh session, in order (updated 2026-11-28 by the daily cloud run):
 0. Shared-vanilla flakes: m5_undead_sun fixed (clears the weather first, 2026-11-26); m5_chicken_fall passes alone. Still
    seen under load: throw_pearl pearl_dz (Basalt 11.7-12.9 vs vanilla 12.8-13.0, tol 0.2 — noisy on both sides),
    items_tracking pos_packets_60t, m4_double_block_break (vanilla chickens lay eggs into the cells). Re-run alone before believing.
+   New 2026-11-28: m8_portal_travel's VANILLA run fails "arena chunks did not load" for bot c911m8portaltra (since ~20:00 WIB,
+   deterministic; a probe bot gets the chunks there; Basalt passes) — unexplained, look at what the vanilla server sends that
+   bot. Arena origins follow the spec index: append new scenarios at the END of the list in scenarios/mod.rs.
 1. (done 2026-11-24 cloud session) agent branches merged.
 2. use_item: DONE for hoe/shovel/axe/shears/honeycomb/bone meal (tool_actions), buckets (tool_buckets), crossbow, fishing rod
    (2026-11-26); bow Power/Punch/Flame/Infinity, spectral + tipped arrows, crossbow Quick Charge/Multishot/Piercing, trident
@@ -137,9 +140,11 @@ Next steps for a fresh session, in order (updated 2026-11-26 by the daily cloud 
 3. Water effects (client): splash/bubbles/sounds, lava, currents, Depth Strider, Dolphin's Grace, swim pose — needs the real
    client + oracle (extend `basalt-check client-water`); server: onlooker entity.player.splash not sent yet.
 4. Ask the user to play-test the fixes above (grass, pickups, chat, water, landing) in the real game — and now flowing water/lava.
-5. Remaining plan: M6 fluids follow-ups (pending fluid ticks saved in chunks, mobs/players/items pushed by currents and
-   bubble columns server-side, the source-start item drift case, lava fire spread), other scheduled block ticks, M8 End +
-   exit-portal build rule, M9 redstone (left for a Fable session), M3c woodland mansions, M11-M14.
+5. Remaining plan: M8 End follow-ups (ender dragon fight = M12: dragon entity/AI, active exit portal, gateways, crystal beams +
+   healing, crystal respawn; eye of ender flight to strongholds (needs a non-flat Basalt scenario world), endermen,
+   end cities + shulkers, chorus fruit teleport, arrows hitting crystals, primed TNT entity), the Nether exit-portal build rule,
+   M6 fluids follow-ups (mobs/items pushed by flowing water beyond the item fit, the source-start item drift case, lava fire
+   spread, block_ticks), other scheduled block ticks, M9 redstone (left for a Fable session), M3c woodland mansions, M11-M14.
 6. Disk: keep ~/Downloads/rustcraft under 20 GB with `cargo xtask clean-disk`; enable the shared worktree build folder (.claude/worktrees/.cargo/config.toml.off -> config.toml) only when no agent is running.
 
 - Throwables (2026-11-24): use_item for snowball, egg, ender pearl, xp bottle, splash/lingering potions (+ area effect cloud), wind charge, player bow, trident throw/pickup done and diffed vs vanilla (scenarios throw_*, bow_shoot, trident_throw, wind_charge). basalt-client: item-sprite billboards, own flight prediction, break/splash particles, sends use_item for throwables (PARTIAL: client scenario not written, untested in a real window, trident drawn as a sprite). Remaining: crossbow, trident Loyalty/Riptide/Channeling, endermite from pearls, egg chicken variants (blue/brown egg), wind charge damage on entity hit, tipped/spectral arrows, bow Infinity/Power, potion effects on mobs, buckets, flint and steel, bonemeal, shears, hoe/shovel/axe, fishing rod, client scenario for projectiles.
@@ -206,14 +211,20 @@ Next steps for a fresh session, in order (updated 2026-11-26 by the daily cloud 
       /kill @e[type=..], /mobs [r] (debug). Mobs persist in <world>/entities.json. --no-spawning.
       XP orbs + /xp done (game/xporb.rs: mob kills by players and ores drop orbs that drift and are collected; vanilla XP model — level, float progress, gained-points counter; m5_xp_orbs + m5_xp_command match vanilla; client XP bar M7/xp_bar). Breeding done (game/breed.rs; m5_breeding matches vanilla: baby 3.3 s after feeding, 1-7 xp). Sheep eat grass (regrow wool; m5_sheep_eat_grass). Land animals avoid water (land-only wander targets, water path cost 8) and swim back to shore (float goal); m5_animals_avoid_water 0 % of samples in a lake vs vanilla 2.4 %, m5_animal_float, m5_chicken_fall match vanilla (2026-11-24). Missing: zombie reinforcements/drowned conversion,
       mob-vs-mob pushing, swimming AI beyond buoyancy, peaceful natural regen. /difficulty done (saved per world; mob/arrow/explosion damage scaling, starvation floor, peaceful removes + refuses monsters; m5_difficulty matches vanilla).
-- [~] M6 world logic (weather done: /weather + cycle + rain/thunder levels, scenario m6_weather matches vanilla; containers done: chests (single/double/trapped), barrels, furnace/blast furnace/smoker as block entities (server game/container.rs; Anvil-persisted, windows + click modes + lid events + smelting + XP; scenarios m6_chest_*, m6_double_chest, m6_barrel, m6_break_contents, m6_furnace_*, m6_blast_smoker, m6_container_persistence all match vanilla; client screens M7/chest + M7/furnace; falling blocks done (server game/falling.rs: sand/gravel/powder/anvils as falling_block entities, columns, torch → item, powder hardens; m6_falling_blocks matches vanilla incl. 24-tick 10-block drop; client draws them, M7/falling_block); random ticks done (server game/randomtick.rs + /gamerule random_tick_speed: crops, grass spread/decay, leaf decay, sugar cane, cactus, farmland, oak saplings; m6_random_ticks matches vanilla outcomes); ender chests done (per-player EnderItems, scenario m6_ender_chest); fluids done (2026-11-26, game/fluid.rs: scheduled water/lava ticks, levels/falling/slope finding/infinite sources/draining, washing away, obsidian/cobblestone/stone; items drift in currents; scenarios m6_fluids + m6_item_drift = vanilla; 2026-11-27: waterlogged blocks spread with face occlusion, bubble columns (block states), basalt generator; rules + gaps in NOTES.md 'Fluids'); todo: chest/furnace models in the client, bubble column / current entity push, fluid ticks in chunks, other block ticks, other sapling/tree kinds, stems, berries, ice/snow melt)
+- [~] M6 world logic (weather done: /weather + cycle + rain/thunder levels, scenario m6_weather matches vanilla; containers done: chests (single/double/trapped), barrels, furnace/blast furnace/smoker as block entities (server game/container.rs; Anvil-persisted, windows + click modes + lid events + smelting + XP; scenarios m6_chest_*, m6_double_chest, m6_barrel, m6_break_contents, m6_furnace_*, m6_blast_smoker, m6_container_persistence all match vanilla; client screens M7/chest + M7/furnace; falling blocks done (server game/falling.rs: sand/gravel/powder/anvils as falling_block entities, columns, torch → item, powder hardens; m6_falling_blocks matches vanilla incl. 24-tick 10-block drop; client draws them, M7/falling_block); random ticks done (server game/randomtick.rs + /gamerule random_tick_speed: crops, grass spread/decay, leaf decay, sugar cane, cactus, farmland, oak saplings; m6_random_ticks matches vanilla outcomes); ender chests done (per-player EnderItems, scenario m6_ender_chest); fluids done (2026-11-26, game/fluid.rs: scheduled water/lava ticks, levels/falling/slope finding/infinite sources/draining, washing away, obsidian/cobblestone/stone; items drift in currents; scenarios m6_fluids + m6_item_drift = vanilla; 2026-11-27: waterlogged blocks spread with face occlusion, bubble columns (block states), basalt generator; rules + gaps in NOTES.md 'Fluids'); 2026-11-28: fluid ticks saved in chunks (vanilla fluid_ticks) + m6_fluid_ticks_persist, bubble columns push items/mobs (m6_bubble_push = vanilla); todo: chest/furnace models in the client, current push on mobs, other block ticks, other sapling/tree kinds, stems, berries, ice/snow melt)
 - [~] M7 client parity (19/19 tools/client-scenarios.sh, 2026-11-23; asset grid 0 problems; input parity vs the real client:
       `basalt-check client-input` 0 divergences (oracle scripted-input channel, tools/oracle-mod Control.java, port 25789);
       done: held item + equip anim, item name above hotbar, break/dig particles, menus like vanilla (blurred world /
       panorama backdrops, title with splash, pause icons, options + all sub-pages, language switching, server list pings
       with MOTD/players/ping bars/favicons); todo: singleplayer (integrated basalt-server), check-all --client group,
       clouds, below-horizon void sky, sky tint, glint, unifont fallback (CJK etc.), toasts (recipe unlocks), advancements/stats screens)
-- [~] M8 Nether/End, portals, structures — **Nether started (2026-11-23)**:
+- [~] M8 Nether/End, portals, structures — **End (2026-11-28)**: worldgen `Dimension::End` (end_islands density, End biome
+      source, 8-block noise cells, spikes/cages/crystal tops, small islands, chorus plants, gateways, platform): parity
+      `tools/parity.sh --end` (harness worldgen_end) 100.000 % biomes/shape/exact/features at 5 sites x seeds 12345, 42.
+      Server END dimension (game/dim.rs, Layout::END), execute in, end portal frames + eyes + 3x3 portal, travel to the
+      platform and back (credits / respawn command), exit podium (inactive), end crystals (game/crystal.rs); scenarios
+      m8_end_execute_in / m8_end_portal / m8_end_podium / m8_end_crystals (= vanilla) + m8_end_persistence. Todo: dragon fight,
+      endermen, end cities, eye of ender throws, gateways teleport. **Nether started (2026-11-23)**:
       worldgen `Generator::new_dim(seed, Dimension::Nether)` (legacy random source, nether biome preset, nether_cave
       carver, gen range 0..128 inside the 0..256 dimension, nether features in features/nether.rs). Parity
       (`tools/parity.sh --nether 12345 42`, harness `worldgen_nether`, worlds cached in vanilla/parity-nether/<seed>):
@@ -433,3 +444,37 @@ The old `tools/*.sh` scripts are thin wrappers around the same tasks, so existin
   4 ticks stuck) are fitted to measured return times, not observed per tick; bubble column timing is not measured (final
   states only) and Basalt converts instantly; multishot side-arrow shot pitches are a guess (not compared).
 - Open: entity push by currents/bubble columns, fluid ticks in chunks, End, redstone (Fable), villagers; see "Next steps".
+
+### 2026-11-28 (Sat) — daily cloud run (scheduled; owner away until Mon 30 Nov)
+- Setup as in "Daily cloud runs" (apt-get update was needed before installing openjdk-25; vanilla/srv recreated, setsid).
+- Merged to main (all new scenarios = vanilla 26.2 over the wire unless noted):
+  - cf31b46 The End worldgen: `minecraft:end_islands` density (crates/worldgen/src/end.rs), End biome source, noise cell
+    size read from the settings (the End is size_horizontal 2: fill_noise had 4x8 hard-coded), features end_spike /
+    end_island / chorus_plant / end_gateway / end_platform (features/end.rs). `tools/parity.sh --end` + harness worldgen_end:
+    seeds 12345 and 42 x 5 sites (incl. the outer islands at chunks ~104,104): biomes, shape, exact, features 100.000 %.
+    Server: END dimension (Layout::END, sea level 0, region dimensions/minecraft/the_end), scenario m8_end_execute_in.
+  - 65dbd84 End portals (game/endportal.rs): eye of ender on frames, inward-facing ring opens the 3x3 portal, travel to
+    100.5 49 0.5 (yaw 90, platform rebuilt), leaving the End = game_event 4 + wait for the respawn command, seenCredits saved;
+    scenario m8_end_portal. 842dd28 moved the new specs to the end of the scenario list (arena origins follow the index;
+    inserting them shifted m8_portal_travel onto terrain where the known exit-placement gap shows).
+  - 2b26978 exit podium (inactive form, block for block = vanilla, m8_end_podium) + m8_end_persistence (Basalt only).
+  - 2801568 pending fluid ticks saved in / read from chunk `fluid_ticks` (vanilla format; vanilla-saved ticks now run too),
+    due ticks wait for their 3x3 chunks; scenario m6_fluid_ticks_persist (fails without the fix).
+  - fe639e0 bubble columns push items (and mobs, unmeasured): m6_bubble_push within 0.25-0.5 blocks of vanilla.
+  - c7f3571 end crystals (game/crystal.rs): on every spike (positions = vanilla), end_crystal item, hit -> power-6 explosion
+    (the blast on obsidian leaves the floor intact in both servers), persisted with the mobs; scenario m8_end_crystals.
+- Checks: cargo test (worldgen, world, server, check) green; clippy: no new lints in touched code (only pre-existing
+  toolchain ones); overworld parity seed 12345 (5 sites) and nether parity seed 12345 unchanged after the worldgen refactor
+  (structure parity skipped: the overworld noise/biome paths are unchanged, cells stay 4x8); M8 group --diff 16/16 after the
+  reorder; M6 + m16_vanilla_files --diff 51/51 (second run; the first had 3 vanilla-side load failures). Full gate
+  (`basalt-check --diff --jobs 2`, 1657 s): 327 results, 10 failed, every Basalt scenario passed; the failing diffs are
+  vanilla reference runs that failed (m6_break_contents, m6_random_ticks, m5_animal_float, m8_portal_travel), the noisy
+  m1_chunk_streaming (vanilla 100 vs 117 chunks) and one m6_fluids water_infinite cell (passes alone). cargo test
+  --workspace green.
+- Decisions made on the owner's behalf: End features and the podium follow the documented game behaviour verified against
+  vanilla output (no decompiled code); spike fire is placed by worldgen (vanilla's crystal entity lights it); the podium is
+  built when a player first enters the End (no dragon yet), with "bedrock on top of column 0,0" as the built marker instead of
+  vanilla's DragonFight level data; crystals live in the per-dimension entities json; crystals hit by explosions vanish
+  without exploding; bubble-column push on mobs uses the item rule unmeasured.
+- Open: m8_portal_travel vanilla-side "arena chunks did not load" (see Next steps 0), dragon fight, endermen, eye of ender.
+
