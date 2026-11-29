@@ -351,6 +351,19 @@ impl Game {
                 comps.insert("minecraft:trim".into(), Tag::Compound(tc));
             }
         }
+        if s.ench.flight != 0 {
+            let mut fc = Compound::new();
+            fc.insert("flight_duration".into(), Tag::Byte(s.ench.flight as i8 - 1));
+            let stars = (0..s.ench.stars)
+                .map(|_| {
+                    let mut e = Compound::new();
+                    e.insert("shape".into(), Tag::String("small_ball".into()));
+                    Tag::Compound(e)
+                })
+                .collect();
+            fc.insert("explosions".into(), Tag::List(stars));
+            comps.insert("minecraft:fireworks".into(), Tag::Compound(fc));
+        }
         if s.ench.charged != 0 {
             let one = Stack {
                 item: s.ench.charged as i32 - 1,
@@ -413,6 +426,16 @@ impl Game {
                 if let (Some(a), Some(b)) = (find(m, "material"), find(p, "pattern")) {
                     ench.trim_mat = a as u8 + 1;
                     ench.trim_pat = b as u8 + 1;
+                }
+            }
+            if let Some(f) = c.get("minecraft:fireworks") {
+                let d = f
+                    .get("flight_duration")
+                    .and_then(|d| d.as_i64())
+                    .unwrap_or(1);
+                ench.flight = (d.clamp(0, 254) + 1) as u8;
+                if let Some(Tag::List(l)) = f.get("explosions") {
+                    ench.stars = l.len().min(255) as u8;
                 }
             }
             if let Some(Tag::List(l)) = c.get("minecraft:charged_projectiles") {

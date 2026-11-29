@@ -39,6 +39,8 @@ pub enum PKind {
     Wind,
     /// fishing_bobber (fishing.rs)
     Bobber,
+    /// firework_rocket launched from a block (firework.rs)
+    Firework,
 }
 
 impl PKind {
@@ -65,6 +67,7 @@ impl PKind {
             PKind::Wind => "wind_charge",
             PKind::Cloud => "area_effect_cloud",
             PKind::Bobber => "fishing_bobber",
+            PKind::Firework => "firework_rocket",
         }
     }
     fn speed(self) -> f64 {
@@ -98,7 +101,7 @@ impl PKind {
             PKind::Splash => ("entity.splash_potion.throw", 7),
             PKind::Lingering => ("entity.lingering_potion.throw", 6),
             PKind::Wind => ("entity.wind_charge.throw", 6),
-            PKind::Cloud | PKind::Bobber => ("", 0),
+            PKind::Cloud | PKind::Bobber | PKind::Firework => ("", 0),
         }
     }
     /// (cooldown group item, ticks)
@@ -120,13 +123,15 @@ pub struct Proj {
     pub owner: i32,
     pub item: Stack,
     pub age: u32,
-    sent_vel: [f64; 3],
+    pub(super) sent_vel: [f64; 3],
     /// where it hit (block face / entity box intersection)
     pub hit_pos: [f64; 3],
     /// outward normal of the block face that was hit (zero for entity hits)
     pub hit_normal: [f64; 3],
     pub cloud: Option<super::potion::Cloud>,
     pub fish: Option<super::fishing::Fish>,
+    /// firework rockets: lifetime in ticks (explodes when `age` passes it)
+    pub life: u32,
 }
 
 impl Proj {
@@ -145,6 +150,7 @@ impl Proj {
             hit_normal: [0.0; 3],
             cloud: None,
             fish: None,
+            life: 0,
         }
     }
     pub fn rot(&self) -> (f32, f32) {
@@ -295,6 +301,7 @@ impl Game {
                 hit_normal: [0.0; 3],
                 cloud: None,
                 fish: None,
+                life: 0,
             },
         );
         self.sync_viewers_for(peid);
@@ -335,6 +342,10 @@ impl Game {
             }
             if a.kind == PKind::Bobber {
                 self.tick_bobber(a);
+                continue;
+            }
+            if a.kind == PKind::Firework {
+                self.tick_firework(a);
                 continue;
             }
             if self
@@ -566,7 +577,7 @@ impl Game {
                 self.untrack(id);
                 self.wind_burst(&a);
             }
-            PKind::Cloud | PKind::Bobber => {
+            PKind::Cloud | PKind::Bobber | PKind::Firework => {
                 self.untrack(id);
             }
         }

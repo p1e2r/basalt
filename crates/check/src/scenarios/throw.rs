@@ -1688,3 +1688,243 @@ pub fn throw_egg_variants(ctx: &mut Ctx) -> Result<()> {
     );
     Ok(())
 }
+
+/// One rocket launched from the floor: (spawn pos, spawn vel, lifetime ticks until entity_event 17, highest y seen,
+/// launch sound seen, item used up).
+struct Rocket {
+    spawn: [f64; 3],
+    vel: [f64; 3],
+    life: f64,
+    top: f64,
+    launch_sound: bool,
+    /// launch sound (category, volume, pitch)
+    sound: Option<(i32, f32, f32)>,
+    used: bool,
+}
+
+fn launch_rocket(bot: &Bot, floor: [i32; 3], components: &str, off: [f32; 3]) -> Result<Rocket> {
+    bot.cmd_reply("clear @s minecraft:firework_rocket")?;
+    bot.wait_until(Duration::from_secs(2), |s| s.count("firework_rocket") == 0);
+    let reply = bot.cmd_reply(&format!("give @s minecraft:firework_rocket{components} 1"))?;
+    if !bot.wait_until(Duration::from_secs(3), |s| s.count("firework_rocket") == 1) {
+        bail!(
+            "no rocket given ({} in inventory; reply {:?})",
+            bot.st().count("firework_rocket"),
+            reply.iter().map(|t| t.plain.clone()).collect::<Vec<_>>()
+        );
+    }
+    hold(bot, "firework_rocket")?;
+    bot.wait_ticks(2);
+    let t0 = Instant::now();
+    bot.place_at(floor, 1, off);
+    if !bot.wait_until(Duration::from_secs(3), |s| {
+        s.entities
+            .values()
+            .any(|e| e.kind == "firework_rocket" && e.added >= t0)
+    }) {
+        bail!("no firework_rocket entity");
+    }
+    let (eid, spawn, vel, added) = {
+        let s = bot.st();
+        let (id, e) = s
+            .entities
+            .iter()
+            .filter(|(_, e)| e.kind == "firework_rocket" && e.added >= t0)
+            .max_by_key(|(_, e)| e.added)
+            .unwrap();
+        if std::env::var("ROCKET_DEBUG").is_ok() {
+            eprintln!("rocket {id} data {} meta {:?}", e.data, e.meta);
+        }
+        (*id, e.spawn_pos, e.spawn_vel, e.added)
+    };
+    let mut top = spawn[1];
+    let mut boom = None;
+    let end = Instant::now() + Duration::from_secs(6);
+    while Instant::now() < end {
+        bot.wait_ticks(1);
+        let s = bot.st();
+        if let Some(e) = s.entities.get(&eid) {
+            top = top.max(e.pos[1]);
+        }
+        if let Some(ev) = s.entity_events.iter().find(|ev| ev.1 == eid && ev.2 == 17) {
+            boom = Some(ev.0);
+            break;
+        }
+    }
+    let Some(boom) = boom else {
+        bail!("rocket never exploded (entity_event 17)");
+    };
+    let launch = sounds_since(bot, t0)
+        .into_iter()
+        .find(|s| s.0 == "entity.firework_rocket.launch");
+    let launch_sound = launch.is_some();
+    let sound = launch.map(|l| (l.1, l.2, l.3));
+    bot.wait_ticks(3);
+    Ok(Rocket {
+        spawn,
+        vel,
+        life: boom.duration_since(added).as_secs_f64() * 20.0,
+        top,
+        launch_sound,
+        sound,
+        used: bot.st().count("firework_rocket") == 0,
+    })
+}
+
+/// Firework rockets used on a block: spawn at the clicked point, fly up, explode (entity_event 17) after
+/// 10 x (flight + 1) + up to 11 ticks; launch sound; the rocket is used up in survival. Used in the air without
+/// an elytra: nothing happens.
+pub fn firework_rocket(ctx: &mut Ctx) -> Result<()> {
+    let bot = ctx.bot()?;
+    let o = ctx.arena(&bot, 8, 8, 40)?;
+    ctx.stand(&bot, o[0] + 1, o[2] + 1, "survival")?;
+    let floor = [o[0] + 4, ARENA_Y, o[2] + 4];
+    for (flight, comp) in [
+        (1, ""),
+        (1, "[fireworks={flight_duration:1}]"),
+        (2, "[fireworks={flight_duration:2}]"),
+        (3, "[fireworks={flight_duration:3}]"),
+    ] {
+        let mut lives = Vec::new();
+        let mut tops = Vec::new();
+        for i in 0..4 {
+            let r = launch_rocket(&bot, floor, comp, [0.25, 1.0, 0.75])?;
+            if i == 0 {
+                let rel = [
+                    r.spawn[0] - floor[0] as f64,
+                    r.spawn[1] - floor[1] as f64,
+                    r.spawn[2] - floor[2] as f64,
+                ];
+                ctx.note(format!(
+                    "flight {flight} {comp}: spawn rel {rel:.3?} vel {:.4?}",
+                    r.vel
+                ));
+                let tag = if comp.is_empty() { "plain" } else { "f" };
+                for (k, v) in ["x", "y", "z"].iter().zip(rel) {
+                    ctx.metric(&format!("{tag}{flight}_spawn_{k}"), v, 0.01);
+                }
+                ctx.metric(
+                    &format!("{tag}{flight}_vel_y_pos"),
+                    (r.vel[1] > 0.0) as u8 as f64,
+                    0.0,
+                );
+                ctx.metric(
+                    &format!("{tag}{flight}_vel_x_small"),
+                    (r.vel[0].abs() < 0.01) as u8 as f64,
+                    0.0,
+                );
+                ctx.metric(
+                    &format!("{tag}{flight}_launch_sound"),
+                    r.launch_sound as u8 as f64,
+                    0.0,
+                );
+                if let Some((cat, vol, pitch)) = r.sound {
+                    ctx.note(format!("launch sound cat {cat} vol {vol} pitch {pitch}"));
+                    ctx.metric(&format!("{tag}{flight}_sound_cat"), cat as f64, 0.0);
+                    ctx.metric(&format!("{tag}{flight}_sound_vol"), vol as f64, 0.01);
+                    ctx.metric(&format!("{tag}{flight}_sound_pitch"), pitch as f64, 0.01);
+                }
+                ctx.metric(&format!("{tag}{flight}_used"), r.used as u8 as f64, 0.0);
+            }
+            lives.push(r.life);
+            tops.push(r.top - r.spawn[1]);
+        }
+        let lo = 10.0 * (flight as f64 + 1.0);
+        ctx.note(format!(
+            "flight {flight}: lifetimes {lives:.1?} rise {tops:.1?}"
+        ));
+        let tag = if comp.is_empty() {
+            "plain".to_string()
+        } else {
+            format!("f{flight}")
+        };
+        // positions arrive every 10 ticks: the highest one seen is the rise after a multiple of 10 ticks
+        // (vy += 0.04 then move: R(n) = 0.05 n + 0.02 n (n + 1)) no later than the explosion
+        let r = |n: f64| 0.05 * n + 0.02 * n * (n + 1.0);
+        let ok = tops.iter().zip(&lives).all(|(&t, &l)| {
+            (1..=6).any(|k| {
+                let n = 10.0 * k as f64;
+                n <= l + 2.0 && (t - r(n)).abs() < 0.3
+            })
+        });
+        ctx.metric(&format!("{tag}_rise_synced"), ok as u8 as f64, 0.0);
+        ctx.metric(
+            &format!("{tag}_life_in_range"),
+            lives.iter().all(|&l| l >= lo - 3.0 && l <= lo + 14.0) as u8 as f64,
+            0.0,
+        );
+    }
+    // a rocket with one star launched under a ceiling explodes on it at once and hurts a cow next to it
+    bot.wait_ticks(30);
+    setblock(&bot, [floor[0], ARENA_Y + 3, floor[2]], "stone")?;
+    let t0 = Instant::now();
+    bot.cmd_reply(&format!(
+        "summon minecraft:cow {} {} {} {{NoAI:1b,PersistenceRequired:1b}}",
+        floor[0] as f64 + 1.5,
+        ARENA_Y + 1,
+        floor[2] as f64 + 0.5
+    ))?;
+    if !bot.wait_until(Duration::from_secs(3), |s| {
+        s.entities
+            .values()
+            .any(|e| e.kind == "cow" && e.added >= t0)
+    }) {
+        bail!("cow never appeared");
+    }
+    let cow = bot
+        .st()
+        .entities
+        .iter()
+        .find(|(_, e)| e.kind == "cow" && e.added >= t0)
+        .map(|(k, _)| *k)
+        .unwrap();
+    let r = launch_rocket(
+        &bot,
+        floor,
+        "[fireworks={flight_duration:1,explosions:[{shape:\"small_ball\",colors:[I;16711680]}]}]",
+        [0.5, 1.0, 0.5],
+    )?;
+    bot.wait_ticks(5);
+    let (hp, dmg) = {
+        let s = bot.st();
+        let hp = s.entities.get(&cow).and_then(|e| e.health).unwrap_or(10.0);
+        let d = s
+            .damage_events
+            .iter()
+            .find(|d| d.0 >= t0 && d.1 == cow)
+            .map(|d| d.2.clone());
+        (hp, d)
+    };
+    ctx.note(format!(
+        "star rocket under a ceiling: life {:.1} ticks, cow hp {hp} damage {dmg:?}",
+        r.life
+    ));
+    ctx.metric("star_ceiling_life_short", (r.life < 12.0) as u8 as f64, 0.0);
+    ctx.metric("star_cow_hp", hp as f64, 0.6);
+    ctx.metric(
+        "star_damage_fireworks",
+        (dmg.as_deref() == Some("fireworks")) as u8 as f64,
+        0.0,
+    );
+    bot.cmd_reply(&format!("kill @e[type=minecraft:cow,distance=..20]"))?;
+    setblock(&bot, [floor[0], ARENA_Y + 3, floor[2]], "air")?;
+    // in the air, no elytra: nothing launched, rocket kept
+    bot.cmd_reply("clear @s minecraft:firework_rocket")?;
+    give(&bot, "firework_rocket", 1)?;
+    hold(&bot, "firework_rocket")?;
+    let t0 = Instant::now();
+    bot.use_item();
+    bot.wait_ticks(10);
+    let any = bot
+        .st()
+        .entities
+        .values()
+        .any(|e| e.kind == "firework_rocket" && e.added >= t0);
+    ctx.metric("air_use_no_rocket", (!any) as u8 as f64, 0.0);
+    ctx.metric(
+        "air_use_kept",
+        (bot.st().count("firework_rocket") == 1) as u8 as f64,
+        0.0,
+    );
+    Ok(())
+}

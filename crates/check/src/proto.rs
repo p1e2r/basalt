@@ -114,6 +114,9 @@ pub struct Stack {
     pub charged: Vec<i32>,
     /// intangible_projectile (multishot side arrows: only creative players can pick them up)
     pub intangible: bool,
+    /// fireworks component: flight duration (0 = component absent) and explosion count
+    pub flight: i32,
+    pub explosions: i32,
 }
 
 impl Stack {
@@ -193,6 +196,15 @@ pub fn read_slot(r: &mut Reader) -> Result<Stack> {
                 let c = read_slot(r)?;
                 s.charged.push(c.item);
             }
+        } else if ty == component_id("fireworks") {
+            s.flight = r.varint()?;
+            let n = r.varint()?;
+            for _ in 0..n {
+                read_explosion(r)?;
+            }
+            s.explosions = n;
+        } else if ty == component_id("firework_explosion") {
+            read_explosion(r)?;
         } else if ty == component_id("unbreakable") || ty == component_id("glider") {
         } else if ty == component_id("intangible_projectile") {
             // measured on vanilla 26.2 (multishot side arrows): an empty NBT compound, not a bare unit
@@ -206,6 +218,20 @@ pub fn read_slot(r: &mut Reader) -> Result<Stack> {
         r.varint()?;
     }
     Ok(s)
+}
+
+/// One firework explosion: shape, colours, fade colours, trail, twinkle.
+fn read_explosion(r: &mut Reader) -> Result<()> {
+    r.varint()?;
+    for _ in 0..2 {
+        let n = r.varint()?;
+        for _ in 0..n {
+            r.i32()?;
+        }
+    }
+    r.bool()?;
+    r.bool()?;
+    Ok(())
 }
 
 /// Hashed stack for container_click: optional {item, count, added component hashes, removed}.

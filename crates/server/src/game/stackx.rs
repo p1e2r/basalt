@@ -29,6 +29,10 @@ pub struct Ench {
     pub charged_n: u8,
     /// every loaded copy is intangible_projectile (loaded in creative: no arrow was used)
     pub charged_free: bool,
+    /// `minecraft:fireworks`: flight_duration + 1 (0 = no component) and the number of explosions (stars; their
+    /// shapes and colours are not kept: written back as plain small balls)
+    pub flight: u8,
+    pub stars: u8,
 }
 
 pub const NO_ENCH: Ench = Ench {
@@ -42,6 +46,8 @@ pub const NO_ENCH: Ench = Ench {
     charged: 0,
     charged_n: 0,
     charged_free: false,
+    flight: 0,
+    stars: 0,
 };
 
 impl Deref for Ench {
@@ -99,6 +105,7 @@ impl Ench {
             || self.potion != 0
             || self.trim_mat != 0
             || self.charged != 0
+            || self.flight != 0
     }
 }
 

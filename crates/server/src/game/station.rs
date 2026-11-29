@@ -1237,6 +1237,37 @@ impl Game {
                         }
                     }
                 }
+                "fireworks" => {
+                    // {flight_duration:N,explosions:[{..},..]}: keep the duration and the number of stars
+                    let inner = v.trim_start_matches('{').trim_end_matches('}');
+                    s.ench.flight = 2;
+                    for e in split_top(inner) {
+                        if let Some((n, l)) = e.split_once(':') {
+                            match n.trim() {
+                                "flight_duration" => {
+                                    let d: i64 =
+                                        l.trim().trim_end_matches(['b', 'B']).parse().unwrap_or(1);
+                                    s.ench.flight = (d.clamp(0, 254) + 1) as u8;
+                                }
+                                "explosions" => {
+                                    let list =
+                                        l.trim().trim_start_matches('[').trim_end_matches(']');
+                                    s.ench.stars = split_top(list)
+                                        .iter()
+                                        .filter(|x| !x.trim().is_empty())
+                                        .count()
+                                        .min(255)
+                                        as u8;
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    // flight 1 without stars is the item's default: vanilla sends no component then
+                    if s.ench.flight == 2 && s.ench.stars == 0 {
+                        s.ench.flight = 0;
+                    }
+                }
                 "potion_contents" => {
                     let inner = v.trim_start_matches('{').trim_end_matches('}');
                     for e in split_top(inner) {

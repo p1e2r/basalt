@@ -14,6 +14,7 @@ mod endportal;
 mod env;
 mod explosion;
 mod falling;
+mod firework;
 mod fishing;
 mod fluid;
 mod health;
@@ -1941,6 +1942,10 @@ impl Game {
             self.use_end_crystal(eid, b);
             return;
         }
+        if *item_name == "firework_rocket" {
+            self.use_firework(eid, b, face, cursor);
+            return;
+        }
         let item_name: &'static str = item_name;
         if self.use_tool_on(eid, b, face, item_name) {
             return;
@@ -2231,7 +2236,7 @@ fn stackx_json(e: &stackx::Ench) -> serde_json::Value {
     if !e.has_extras() && !e.stored {
         return serde_json::Value::Null;
     }
-    serde_json::json!({ "r": e.repair, "n": e.name_str(), "s": e.stored, "p": e.potion, "tm": e.trim_mat, "tp": e.trim_pat })
+    serde_json::json!({ "r": e.repair, "n": e.name_str(), "s": e.stored, "p": e.potion, "tm": e.trim_mat, "tp": e.trim_pat, "fl": e.flight, "fs": e.stars })
 }
 fn stackx_from_json(e: &mut stackx::Ench, v: &serde_json::Value) {
     if v.is_null() {
@@ -2243,6 +2248,8 @@ fn stackx_from_json(e: &mut stackx::Ench, v: &serde_json::Value) {
     e.potion = v["p"].as_u64().unwrap_or(0) as u8;
     e.trim_mat = v["tm"].as_u64().unwrap_or(0) as u8;
     e.trim_pat = v["tp"].as_u64().unwrap_or(0) as u8;
+    e.flight = v["fl"].as_u64().unwrap_or(0) as u8;
+    e.stars = v["fs"].as_u64().unwrap_or(0) as u8;
 }
 
 pub(crate) fn write_slot(w: &mut Writer, s: Stack) {
@@ -2259,7 +2266,8 @@ pub(crate) fn write_slot(w: &mut Writer, s: Stack) {
         + (x.name != 0) as i32
         + (x.potion != 0) as i32
         + (x.trim_mat != 0) as i32
-        + (x.charged != 0) as i32;
+        + (x.charged != 0) as i32
+        + (x.flight != 0) as i32;
     w.varint(n).varint(0);
     if s.damage > 0 {
         w.varint(damage_component()).varint(s.damage);
@@ -2295,6 +2303,15 @@ pub(crate) fn write_slot(w: &mut Writer, s: Stack) {
         w.varint(comp_id("trim"))
             .varint(x.trim_mat as i32)
             .varint(x.trim_pat as i32);
+    }
+    // fireworks: varint flight_duration, explosions (shape, colours, fade colours, trail, twinkle)
+    if x.flight != 0 {
+        w.varint(comp_id("fireworks"))
+            .varint(x.flight as i32 - 1)
+            .varint(x.stars as i32);
+        for _ in 0..x.stars {
+            w.varint(0).varint(0).varint(0).bool(false).bool(false);
+        }
     }
     // charged_projectiles: list of item stacks
     if x.charged != 0 {

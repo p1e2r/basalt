@@ -836,6 +836,16 @@ owner's eyes (fitted: 40.7 / 32.2 vs vanilla 41.4 / 34.2 ticks from the start of
 Drinking (2026-11-27, scenario drink, = vanilla): milk clears every effect -> bucket; potions give their effects at full
 duration -> glass bottle; honey cures poison, +6 food -> glass bottle; 32-tick use, releasing at 20 ticks drinks nothing;
 creative drinks too (keeps the item). Stews leave a bowl (not measured).
+Egg variants (2026-11-29, scenario throw_egg_variants, = vanilla): blue_egg hatches cold chickens, brown_egg warm ones;
+chicken metadata 18 = chicken_variant registry id with SERIALIZER 30 (cold 0, warm 2; temperate chickens send nothing).
+The older "chicken 19 variant (ser 31)" note above is out of date for 26.2. Cold/warm chickens lay blue/brown eggs (not measured).
+Firework rockets (2026-11-29, scenario firework_rocket, = vanilla; rules in crates/server/src/game/firework.rs): used on a
+block they spawn at the cursor + 0.15 along the face normal, vel (gauss 0.001, 0.05, gauss 0.001), add_entity data = user eid,
+item metadata 8; per tick v.xz *= 1.15, v.y += 0.04, then move; positions synced every 10 ticks; life 10 x (flight + 1) +
+rand(6) + rand(7); entity_event 17 then removed; hitting a block explodes at once; launch sound cat 8 vol 3 pitch 1. Stars:
+(5 + 2 x stars) x sqrt((5 - d) / 5) "fireworks" damage within 5 blocks. Item component fireworks = varint flight_duration,
+list of explosions (varint shape, int colours, int fade colours, bool trail, bool twinkle); flight 1 without explosions is the
+default and not sent. Basalt keeps only flight + the star count. Not done: elytra boosting, crossbow rockets, explosion shapes.
 ## Water effects (client-water, 2026-11-24)
 Measured with the oracle mod's fx log (FxParticleMixin / FxSoundMixin: the client's local particles/sounds in the packet log; test-only) and an onlooker bot on vanilla (env_water_effects):
 - The server sends only `entity.player.splash` (cat 7, at the player, volume 0.2 x speed) to OTHER players; no particles, and nothing to the swimmer. The real client plays everything itself. (Basalt server does not yet send the onlooker splash.)

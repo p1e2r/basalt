@@ -11,7 +11,7 @@ use std::collections::HashSet;
 
 impl Game {
     /// Fraction of sample points in `bb` with a clear line to `c`.
-    fn exposure(&self, c: [f64; 3], bb: [f64; 6]) -> f64 {
+    pub(super) fn exposure(&self, c: [f64; 3], bb: [f64; 6]) -> f64 {
         let (mut seen, mut total) = (0, 0);
         for i in 0..=2 {
             for j in 0..=2 {
