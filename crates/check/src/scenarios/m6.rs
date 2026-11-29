@@ -1485,3 +1485,157 @@ pub fn blast_smoker(ctx: &mut Ctx) -> Result<()> {
     );
     Ok(())
 }
+
+/// More random-tick growth (random_tick_speed 1000): melon / pumpkin stems grow and set a fruit beside them
+/// (the stem becomes attached_*_stem facing it), sweet berry bushes, cocoa, birch saplings, kelp, the torchflower
+/// crop; ice and snow layers next to a light source melt.
+pub fn random_ticks_plants(ctx: &mut Ctx) -> Result<()> {
+    use crate::runner::ARENA_Y;
+    let bot = ctx.bot()?;
+    let o = ctx.arena(&bot, 16, 16, 14)?;
+    ctx.stand(&bot, o[0] + 1, o[2] + 1, "creative")?;
+    let y = ARENA_Y;
+    bot.cmd_reply("time set noon")?;
+    // stems: moist farmland row with water; dirt only on the +x side of each stem (one fruit spot)
+    let m = [o[0] + 3, o[2] + 3];
+    fill(
+        &bot,
+        [m[0] - 1, y - 1, m[1] - 1],
+        [m[0] + 1, y - 1, m[1] + 4],
+        "stone",
+    )?;
+    fill(
+        &bot,
+        [m[0] - 1, y, m[1] - 1],
+        [m[0] + 1, y, m[1] + 4],
+        "glass",
+    )?;
+    setblock(&bot, [m[0], y, m[1]], "farmland[moisture=7]")?;
+    setblock(&bot, [m[0], y, m[1] + 3], "farmland[moisture=7]")?;
+    setblock(&bot, [m[0], y, m[1] + 1], "water")?;
+    setblock(&bot, [m[0], y, m[1] + 2], "water")?;
+    setblock(&bot, [m[0] + 1, y, m[1]], "dirt")?;
+    setblock(&bot, [m[0] + 1, y, m[1] + 3], "dirt")?;
+    setblock(&bot, [m[0], y + 1, m[1]], "melon_stem[age=0]")?;
+    setblock(&bot, [m[0], y + 1, m[1] + 3], "pumpkin_stem[age=0]")?;
+    // berries, cocoa, birch sapling, torchflower
+    let p = [o[0] + 8, o[2] + 3];
+    setblock(&bot, [p[0], y, p[1]], "grass_block")?;
+    setblock(&bot, [p[0], y + 1, p[1]], "sweet_berry_bush[age=0]")?;
+    setblock(&bot, [p[0] + 3, y + 1, p[1]], "jungle_log")?;
+    setblock(
+        &bot,
+        [p[0] + 3, y + 1, p[1] - 1],
+        "cocoa[age=0,facing=south]",
+    )?;
+    setblock(&bot, [p[0], y, p[1] + 5], "grass_block")?;
+    setblock(&bot, [p[0], y + 1, p[1] + 5], "birch_sapling")?;
+    setblock(&bot, [p[0] + 4, y, p[1] + 5], "farmland[moisture=7]")?;
+    setblock(&bot, [p[0] + 5, y, p[1] + 5], "water")?;
+    setblock(&bot, [p[0] + 4, y + 1, p[1] + 5], "torchflower_crop[age=0]")?;
+    // kelp in a 3-deep water column (glass walls)
+    let k = [o[0] + 3, o[2] + 11];
+    fill(
+        &bot,
+        [k[0] - 1, y, k[1] - 1],
+        [k[0] + 1, y + 3, k[1] + 1],
+        "glass",
+    )?;
+    setblock(&bot, [k[0], y - 1, k[1]], "stone")?; // vanilla's arena floor has air below it
+    setblock(&bot, [k[0], y, k[1]], "sand")?;
+    setblock(&bot, [k[0], y + 3, k[1]], "water")?;
+    setblock(&bot, [k[0], y + 2, k[1]], "water")?;
+    setblock(&bot, [k[0], y + 1, k[1]], "water")?;
+    bot.cmd_reply(&format!("setblock {} {} {} kelp[age=0]", k[0], y + 1, k[1]))?;
+    // ice and a snow layer beside glowstone
+    let i = [o[0] + 9, o[2] + 12];
+    setblock(&bot, [i[0], y + 1, i[1]], "glowstone")?;
+    setblock(&bot, [i[0] + 1, y + 1, i[1]], "ice")?;
+    setblock(&bot, [i[0] - 1, y + 1, i[1]], "snow[layers=1]")?;
+    let checks = |s: &crate::bot::State| -> [bool; 9] {
+        [
+            s.world.name(m[0], y + 1, m[1]) == "attached_melon_stem",
+            s.world.name(m[0], y + 1, m[1] + 3) == "attached_pumpkin_stem",
+            s.world.state_string(p[0], y + 1, p[1]).contains("age=3"),
+            s.world
+                .state_string(p[0] + 3, y + 1, p[1] - 1)
+                .contains("age=2"),
+            s.world.name(p[0], y + 1, p[1] + 5) == "birch_log",
+            s.world.name(k[0], y + 2, k[1]).starts_with("kelp"),
+            s.world.name(p[0] + 4, y + 1, p[1] + 5) == "torchflower",
+            s.world.name(i[0] + 1, y + 1, i[1]) != "ice",
+            s.world.name(i[0] - 1, y + 1, i[1]) != "snow",
+        ]
+    };
+    bot.cmd_reply("gamerule random_tick_speed 1000")?;
+    let t0 = std::time::Instant::now();
+    let mut first: [Option<f32>; 9] = [None; 9];
+    while t0.elapsed() < Duration::from_secs(40) && first.iter().any(|f| f.is_none()) {
+        bot.wait_ticks(5);
+        let s = bot.st();
+        let now = t0.elapsed().as_secs_f32();
+        for (n, fl) in checks(&s).iter().enumerate() {
+            if *fl && first[n].is_none() {
+                first[n] = Some(now);
+            }
+        }
+    }
+    bot.cmd_reply("gamerule random_tick_speed 3")?;
+    let names = [
+        "melon",
+        "pumpkin",
+        "berries",
+        "cocoa",
+        "birch",
+        "kelp",
+        "torchflower",
+        "ice",
+        "snow",
+    ];
+    ctx.note(format!(
+        "first seen (s): {}",
+        names
+            .iter()
+            .zip(first)
+            .map(|(n, f)| format!("{n} {f:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
+    let s = bot.st();
+    let fruit = |z: i32| {
+        [
+            ("+x", s.world.name(m[0] + 1, y + 1, m[1] + z)),
+            ("-x", s.world.name(m[0] - 1, y + 1, m[1] + z)),
+        ]
+        .iter()
+        .filter(|(_, n)| *n == "melon" || *n == "pumpkin")
+        .map(|(d, n)| format!("{n}{d}"))
+        .collect::<Vec<_>>()
+        .join(",")
+    };
+    let (mf, pf) = (fruit(0), fruit(3));
+    let ms = s.world.state_string(m[0], y + 1, m[1]);
+    let ps = s.world.state_string(m[0], y + 1, m[1] + 3);
+    let ice = s.world.name(i[0] + 1, y + 1, i[1]).to_string();
+    let snow = s.world.name(i[0] - 1, y + 1, i[1]).to_string();
+    let kelp_top = (2..=4)
+        .rev()
+        .find(|d| s.world.name(k[0], y + d, k[1]) == "kelp");
+    drop(s);
+    ctx.note(format!(
+        "melon fruit {mf} stem {ms}; pumpkin fruit {pf} stem {ps}; ice -> {ice}, snow -> {snow}; kelp top {kelp_top:?}"
+    ));
+    for (n, f) in names.iter().zip(first) {
+        ctx.metric(&format!("{n}_grew"), f.is_some() as u8 as f64, 0.0);
+    }
+    ctx.metric("melon_fruit_east", (mf == "melon+x") as u8 as f64, 0.0);
+    ctx.metric("pumpkin_fruit_east", (pf == "pumpkin+x") as u8 as f64, 0.0);
+    ctx.metric(
+        "melon_stem_faces_east",
+        ms.contains("facing=east") as u8 as f64,
+        0.0,
+    );
+    ctx.metric("ice_to_water", (ice == "water") as u8 as f64, 0.0);
+    ctx.metric("snow_to_air", (snow == "air") as u8 as f64, 0.0);
+    Ok(())
+}

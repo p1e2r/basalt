@@ -1,8 +1,9 @@
 //! Random ticks: every tick each loaded, non-empty 16³ section gets `random_tick_speed` random
 //! block positions; crops grow, grass spreads (and dies under solid blocks), leaves far from logs
 //! decay, sugar cane / cactus grow up to 3 high, farmland dries or gets wet, saplings grow into a
-//! small oak. Outcomes checked against vanilla 26.2 with scenario m6_random_ticks
-//! (random_tick_speed raised briefly).
+//! small oak (birch / approximate spruce too), melon / pumpkin stems set fruit, berry bushes, cocoa and the
+//! torchflower crop grow, ice and snow layers melt beside light. Outcomes checked against vanilla 26.2 with scenario m6_random_ticks
+//! (random_tick_speed raised briefly) and m6_random_ticks_plants.
 use super::Game;
 use basalt_data::BlockState;
 use basalt_world::props;
@@ -118,6 +119,114 @@ impl Game {
                     self.set_block(b[0], b[1], b[2], with(s, "age", a + 1));
                 }
             }
+            "melon_stem" | "pumpkin_stem" => {
+                if self.sky_or_block_light(up) < 9 {
+                    return;
+                }
+                let f = self.growth_speed(b, n);
+                if self.rng.gen_range(0..((25.0 / f) as i32 + 1)) != 0 {
+                    return;
+                }
+                let a = age(s);
+                if a < 7 {
+                    self.set_block(b[0], b[1], b[2], with(s, "age", a + 1));
+                    return;
+                }
+                // ripe: a fruit on a random horizontal side with air there and soil below
+                // (measured: the only free side gets the fruit, the stem turns into attached_*_stem facing it)
+                let (dir, d) = [
+                    ("north", [0, -1]),
+                    ("south", [0, 1]),
+                    ("west", [-1, 0]),
+                    ("east", [1, 0]),
+                ][self.rng.gen_range(0..4)];
+                let t = [b[0] + d[0], b[1], b[2] + d[1]];
+                if self.world.get_block(t[0], t[1], t[2]) != 0 {
+                    return;
+                }
+                let below = name(self.world.get_block(t[0], t[1] - 1, t[2]));
+                if !matches!(
+                    below,
+                    "farmland"
+                        | "dirt"
+                        | "coarse_dirt"
+                        | "rooted_dirt"
+                        | "grass_block"
+                        | "podzol"
+                        | "mycelium"
+                        | "moss_block"
+                        | "mud"
+                        | "muddy_mangrove_roots"
+                ) {
+                    return;
+                }
+                let (fruit, attached) = if n == "melon_stem" {
+                    ("melon", "attached_melon_stem")
+                } else {
+                    ("pumpkin", "attached_pumpkin_stem")
+                };
+                self.set_block(t[0], t[1], t[2], st(fruit));
+                if let Some(a) = BlockState::from_name(attached).and_then(|a| a.with("facing", dir))
+                {
+                    self.set_block(b[0], b[1], b[2], a.0);
+                }
+                if below == "grass_block" || below == "mycelium" || below == "podzol" {
+                    self.set_block(t[0], t[1] - 1, t[2], st("dirt"));
+                }
+            }
+            "torchflower_crop" => {
+                if self.sky_or_block_light(up) < 9 {
+                    return;
+                }
+                let f = self.growth_speed(b, n);
+                if self.rng.gen_range(0..((25.0 / f) as i32 + 1)) == 0 {
+                    if age(s) >= 1 {
+                        self.set_block(b[0], b[1], b[2], st("torchflower"));
+                    } else {
+                        self.set_block(b[0], b[1], b[2], with(s, "age", 1));
+                    }
+                }
+            }
+            // kelp tops grow into a water source above: 14 % per random tick below age 25 (wiki rate; measured outcome)
+            "kelp" => {
+                let a = age(s);
+                let above = BlockState(self.world.get_block(up[0], up[1], up[2]));
+                if a < 25
+                    && above.name() == "water"
+                    && above.get("level") == Some("0")
+                    && self.rng.gen_range(0..100) < 14
+                {
+                    self.set_block(b[0], b[1], b[2], st("kelp_plant"));
+                    self.set_block(up[0], up[1], up[2], with(s, "age", a + 1));
+                }
+            }
+            "sweet_berry_bush" => {
+                let a = age(s);
+                if a < 3 && self.rng.gen_range(0..5) == 0 && self.sky_or_block_light(up) >= 9 {
+                    self.set_block(b[0], b[1], b[2], with(s, "age", a + 1));
+                }
+            }
+            "cocoa" => {
+                let a = age(s);
+                if a < 2 && self.rng.gen_range(0..5) == 0 {
+                    self.set_block(b[0], b[1], b[2], with(s, "age", a + 1));
+                }
+            }
+            // melting beside light (block light only; measured: ice -> water, a snow layer -> air next to glowstone)
+            "ice" => {
+                let (_, bl) = self.world.light(b[0], b[1], b[2]);
+                let opacity = props::props(s).opacity as i32;
+                if bl as i32 > 11 - opacity {
+                    // (the Nether's "melts to air" rule is not handled)
+                    self.set_block(b[0], b[1], b[2], st("water"));
+                }
+            }
+            "snow" => {
+                let (_, bl) = self.world.light(b[0], b[1], b[2]);
+                if bl > 11 {
+                    self.set_block(b[0], b[1], b[2], 0);
+                }
+            }
             "nether_wart" => {
                 let a = age(s);
                 if a < 3 && self.rng.gen_range(0..10) == 0 {
@@ -217,7 +326,7 @@ impl Game {
                     self.drop_at_block(b, drops);
                 }
             }
-            "oak_sapling" => {
+            _ if n.ends_with("_sapling") => {
                 if self.sky_or_block_light(up) < 9 || self.rng.gen_range(0..7) != 0 {
                     return;
                 }
@@ -228,7 +337,12 @@ impl Game {
                 if stage == 0 {
                     self.set_block(b[0], b[1], b[2], with(s, "stage", 1));
                 } else {
-                    self.grow_oak(b);
+                    match n {
+                        "oak_sapling" => self.grow_oak(b),
+                        "birch_sapling" => self.grow_blob_tree(b, "birch", 5),
+                        "spruce_sapling" => self.grow_spruce(b),
+                        _ => {}
+                    }
                 }
             }
             _ => {}

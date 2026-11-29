@@ -891,6 +891,12 @@ above; nothing for small flowers, sugar cane, cactus, ripe stems, dead bushes (b
 compared as "applied": saplings of every kind (45 % stage step; Basalt grows oak + birch blob trees and an approximate spruce,
 other kinds stay at stage 1), moss block (Basalt: approximate patch radius 1-3 + carpets/grass/azaleas), mushrooms (Basalt
 uses the bone meal but grows no huge mushroom).
+Random ticks for plants (2026-11-29, scenario m6_random_ticks_plants at random_tick_speed 1000, outcomes = vanilla): ripe
+melon / pumpkin stems put the fruit on the only free side with soil below (stem -> attached_*_stem[facing=that side]);
+berry bushes reach age 3, cocoa age 2, birch saplings grow, kelp grows into the water source above, the torchflower crop
+ends as a torchflower block; ice -> water and a snow layer -> air next to glowstone (block light > 11 - opacity / > 11).
+Rates follow the wiki (stems like crops, berries / cocoa 1/5, kelp 14 %); not done: attached stems reverting when the fruit
+goes, ice melting to air in the Nether.
 ## Fluids (M6, 2026-11-26) — scenario m6_fluids (10 cases) against vanilla 26.2, sampled every tick by the bot
 - Water spreads one cell per 5 ticks (first neighbours 5 ticks after the setblock), levels 1..7 by Manhattan distance
   (full diamond on a flat floor: 4n cells at level n). Lava: one cell per 30 ticks, levels 2/4/6 (radius 3).

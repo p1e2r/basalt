@@ -326,12 +326,13 @@ impl Game {
         let up = [b[0], b[1] + 1, b[2]];
         match n {
             "torchflower_crop" => {
-                // one stage per bone meal (measured: age 0 -> 1)
+                // one stage per bone meal (measured: age 0 -> 1); the last stage becomes the flower
                 let a: i32 = s.get("age").and_then(|v| v.parse().ok()).unwrap_or(0);
                 if a >= max_age(s) {
-                    return false;
-                }
-                if let Some(ns) = s.with("age", &(a + 1).to_string()) {
+                    if let Some(f) = bs("torchflower") {
+                        self.set_block(b[0], b[1], b[2], f.0);
+                    }
+                } else if let Some(ns) = s.with("age", &(a + 1).to_string()) {
                     self.set_block(b[0], b[1], b[2], ns.0);
                 }
                 true

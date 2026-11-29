@@ -155,4 +155,5 @@ pub static ALL: &[Spec] = &[
     spec!("Items", "throw_egg_variants", throw::throw_egg_variants, Flat, Both, true, "blue / brown eggs hatch cold / warm chickens (metadata 18 chicken_variant), plain eggs temperate"),
     spec!("Items", "firework_rocket", throw::firework_rocket, Flat, Both, true, "firework rockets used on a block: spawn point, rise, explosion after 10 x (flight + 1) + random ticks, launch sound, used up; nothing in the air without an elytra"),
     spec!("Items", "endermite_pearls", throw::endermite_pearls, Flat, Both, true, "ender pearls bring an endermite now and then (5 %): count over 80 creative throws, spawn point, health"),
+    spec!("M6", "m6_random_ticks_plants", m6::random_ticks_plants, Flat, Both, true, "random ticks: melon/pumpkin stems set fruit (attached stem), berry bushes, cocoa, birch saplings, kelp, torchflower crop; ice and snow melt beside glowstone"),
 ];
