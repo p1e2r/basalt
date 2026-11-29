@@ -274,7 +274,51 @@ impl Game {
 
     /// A small oak: trunk 4-6 high, blob of leaves around the top (needs room above).
     pub(super) fn grow_oak(&mut self, b: [i32; 3]) {
-        let h: i32 = 4 + self.rng.gen_range(0..3);
+        self.grow_blob_tree(b, "oak", 4);
+    }
+
+    /// Spruce from a sapling (approximation, not compared block for block): 6-9 logs, a cone of leaves with radii
+    /// 0 / 1 / 2 / 1 / 2 ... from the top down, corners left out, the bottom 2 trunk blocks bare.
+    pub(super) fn grow_spruce(&mut self, b: [i32; 3]) {
+        let h: i32 = 6 + self.rng.gen_range(0..4);
+        for y in 1..=h + 1 {
+            let s = self.world.get_block(b[0], b[1] + y, b[2]);
+            if s != 0 && !name(s).ends_with("_leaves") {
+                return;
+            }
+        }
+        let log = st("spruce_log");
+        let leaves = BlockState::from_name("spruce_leaves")
+            .and_then(|s| s.with("distance", "1"))
+            .map(|s| s.0)
+            .unwrap_or(0);
+        let pattern: [i32; 8] = [0, 1, 2, 1, 2, 1, 2, 1];
+        for (i, dy) in (2..=h).rev().enumerate() {
+            let r = pattern[i.min(pattern.len() - 1)];
+            for dx in -r..=r {
+                for dz in -r..=r {
+                    if r > 0 && dx.abs() == r && dz.abs() == r {
+                        continue;
+                    }
+                    let p = [b[0] + dx, b[1] + dy, b[2] + dz];
+                    if self.world.get_block(p[0], p[1], p[2]) == 0 {
+                        self.set_block(p[0], p[1], p[2], leaves);
+                    }
+                }
+            }
+        }
+        for y in 0..h {
+            self.set_block(b[0], b[1] + y, b[2], log);
+        }
+        let below = [b[0], b[1] - 1, b[2]];
+        if name(self.world.get_block(below[0], below[1], below[2])) == "grass_block" {
+            self.set_block(below[0], below[1], below[2], st("dirt"));
+        }
+    }
+
+    /// Straight trunk of `min_h`..`min_h`+2 logs with the oak/birch blob canopy.
+    pub(super) fn grow_blob_tree(&mut self, b: [i32; 3], wood: &str, min_h: i32) {
+        let h: i32 = min_h + self.rng.gen_range(0..3);
         for y in 1..=h + 1 {
             let s = self.world.get_block(b[0], b[1] + y, b[2]);
             if s != 0 && !name(s).ends_with("_leaves") {
@@ -282,8 +326,8 @@ impl Game {
             }
         }
         let (log, leaves) = (
-            st("oak_log"),
-            BlockState::from_name("oak_leaves")
+            st(&format!("{wood}_log")),
+            BlockState::from_name(&format!("{wood}_leaves"))
                 .and_then(|s| s.with("distance", "1"))
                 .map(|s| s.0)
                 .unwrap_or(0),

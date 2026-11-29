@@ -199,11 +199,12 @@ fn run_case(ctx: &mut Ctx, bot: &Bot, o: [i32; 3], case: &Case) -> Result<()> {
                     .collect(),
             );
         }
-        for (id, e) in s
-            .entities
-            .iter()
-            .filter(|(_, e)| e.kind == "item" && e.added >= t0)
-        {
+        for (id, e) in s.entities.iter().filter(|(_, e)| {
+            // only items from the case's cells (the shared vanilla world drops leftovers elsewhere)
+            e.kind == "item"
+                && e.added >= t0
+                && (0..3).all(|k| (e.spawn_pos[k] - cell[k] as f64 - 0.5).abs() < 6.0)
+        }) {
             if let Some(i) = &e.item {
                 if !seen.contains_key(id) {
                     where_.push(format!(
@@ -384,6 +385,64 @@ const WHEAT: Cells = &[(0, -1, 0, "farmland"), (0, 0, 0, "wheat[age=0]")];
 const WHEAT_RIPE: Cells = &[(0, -1, 0, "farmland"), (0, 0, 0, "wheat[age=7]")];
 const SAPLING: Cells = &[(0, -1, 0, "grass_block"), (0, 0, 0, "oak_sapling")];
 const STONE: Cells = &[(0, 0, 0, "stone")];
+const BERRY0: Cells = &[
+    (0, -1, 0, "grass_block"),
+    (0, 0, 0, "sweet_berry_bush[age=0]"),
+];
+const BERRY2: Cells = &[
+    (0, -1, 0, "grass_block"),
+    (0, 0, 0, "sweet_berry_bush[age=2]"),
+];
+const BERRY3: Cells = &[
+    (0, -1, 0, "grass_block"),
+    (0, 0, 0, "sweet_berry_bush[age=3]"),
+];
+const COCOA0: Cells = &[
+    (0, 0, 1, "jungle_log"),
+    (0, 0, 0, "cocoa[age=0,facing=south]"),
+];
+const COCOA2: Cells = &[
+    (0, 0, 1, "jungle_log"),
+    (0, 0, 0, "cocoa[age=2,facing=south]"),
+];
+const SUNFLOWER: Cells = &[
+    (0, -1, 0, "grass_block"),
+    (0, 0, 0, "sunflower[half=lower]"),
+    (0, 1, 0, "sunflower[half=upper]"),
+];
+const DANDELION: Cells = &[(0, -1, 0, "grass_block"), (0, 0, 0, "dandelion")];
+const PETALS: Cells = &[
+    (0, -1, 0, "grass_block"),
+    (0, 0, 0, "pink_petals[flower_amount=1]"),
+];
+const PETALS4: Cells = &[
+    (0, -1, 0, "grass_block"),
+    (0, 0, 0, "pink_petals[flower_amount=4]"),
+];
+const CANE: Cells = &[
+    (0, -1, 0, "sand"),
+    (1, -1, 0, "water"),
+    (0, 0, 0, "sugar_cane"),
+];
+const CACTUS: Cells = &[(0, -1, 0, "sand"), (0, 0, 0, "cactus")];
+const STEM_RIPE: Cells = &[(0, -1, 0, "farmland"), (0, 0, 0, "melon_stem[age=7]")];
+const BIRCH: Cells = &[(0, -1, 0, "grass_block"), (0, 0, 0, "birch_sapling")];
+const SPRUCE: Cells = &[(0, -1, 0, "grass_block"), (0, 0, 0, "spruce_sapling")];
+const MOSS: Cells = &[
+    (0, 0, 0, "moss_block"),
+    (1, 0, 0, "stone"),
+    (-1, 0, 0, "stone"),
+];
+const MUSHROOM: Cells = &[(0, -1, 0, "mycelium"), (0, 0, 0, "brown_mushroom")];
+const TORCHFLOWER: Cells = &[(0, -1, 0, "farmland"), (0, 0, 0, "torchflower_crop[age=0]")];
+const BEETROOT: Cells = &[(0, -1, 0, "farmland"), (0, 0, 0, "beetroots[age=0]")];
+const KELP: Cells = &[
+    (0, -1, 0, "sand"),
+    (0, 0, 0, "kelp[age=0]"),
+    (0, 1, 0, "water"),
+    (0, 2, 0, "water"),
+];
+const DEAD_BUSH: Cells = &[(0, -1, 0, "sand"), (0, 0, 0, "dead_bush")];
 
 static CASES: &[Case] = &[
     // hoe
@@ -487,6 +546,27 @@ static CASES: &[Case] = &[
     r("bonemeal_sapling", "survival", "bone_meal", SAPLING, UP),
     r("bonemeal_grass", "survival", "bone_meal", GRASS, UP),
     c("bonemeal_stone", "survival", "bone_meal", STONE, UP),
+    // bone meal on other plants (2026-11-29)
+    c("bm_berry0", "survival", "bone_meal", BERRY0, UP),
+    c("bm_berry2", "survival", "bone_meal", BERRY2, UP),
+    r("bm_berry3", "survival", "bone_meal", BERRY3, UP),
+    c("bm_cocoa0", "survival", "bone_meal", COCOA0, UP),
+    c("bm_cocoa2", "survival", "bone_meal", COCOA2, UP),
+    c("bm_sunflower", "survival", "bone_meal", SUNFLOWER, UP),
+    c("bm_dandelion", "survival", "bone_meal", DANDELION, UP),
+    c("bm_petals", "survival", "bone_meal", PETALS, UP),
+    c("bm_petals4", "survival", "bone_meal", PETALS4, UP),
+    c("bm_cane", "survival", "bone_meal", CANE, UP),
+    c("bm_cactus", "survival", "bone_meal", CACTUS, UP),
+    c("bm_stem_ripe", "survival", "bone_meal", STEM_RIPE, UP),
+    c("bm_dead_bush", "survival", "bone_meal", DEAD_BUSH, UP),
+    r("bm_torchflower", "survival", "bone_meal", TORCHFLOWER, UP),
+    r("bm_beetroot", "survival", "bone_meal", BEETROOT, UP),
+    r("bm_birch", "survival", "bone_meal", BIRCH, UP),
+    r("bm_spruce", "survival", "bone_meal", SPRUCE, UP),
+    r("bm_moss", "survival", "bone_meal", MOSS, UP),
+    r("bm_mushroom", "survival", "bone_meal", MUSHROOM, UP),
+    r("bm_kelp", "survival", "bone_meal", KELP, UP),
     // creative: tools take no damage, items aren't used up
     c("till_grass_creative", "creative", "wooden_hoe", GRASS, UP),
     c(

@@ -879,6 +879,14 @@ Measured with the oracle mod's fx log (FxParticleMixin / FxSoundMixin: the clien
   gets one filled bucket (if none), an emptied water bucket stays. Powder snow pickup sends level_event 2001 (break
   particles, data = state id) to everyone; powder_snow_bucket places like a block (use_item_on) and leaves a bucket.
 
+Bone meal on more plants (2026-11-29, tool_actions cases bm_*, = vanilla): sweet berry bush age +1 (age 3: not bone meal —
+the click picks 1-2 berries +1, back to age 1, bone meal kept, block.sweet_berry_bush.pick_berries; age 2 + bone meal grows
+instead of picking); cocoa age +1 (age 2: nothing); tall flowers (sunflower/lilac/rose bush/peony) drop one copy, the block
+stays; pink petals flower_amount +1, at 4 drop one item; torchflower crop +1 stage; kelp grows one cell into the water source
+above; nothing for small flowers, sugar cane, cactus, ripe stems, dead bushes (bone meal kept, no 1505). Random outcomes only
+compared as "applied": saplings of every kind (45 % stage step; Basalt grows oak + birch blob trees and an approximate spruce,
+other kinds stay at stage 1), moss block (Basalt: approximate patch radius 1-3 + carpets/grass/azaleas), mushrooms (Basalt
+uses the bone meal but grows no huge mushroom).
 ## Fluids (M6, 2026-11-26) — scenario m6_fluids (10 cases) against vanilla 26.2, sampled every tick by the bot
 - Water spreads one cell per 5 ticks (first neighbours 5 ticks after the setblock), levels 1..7 by Manhattan distance
   (full diamond on a flat floor: 4n cells at level n). Lava: one cell per 30 ticks, levels 2/4/6 (radius 3).

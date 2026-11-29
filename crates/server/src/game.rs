@@ -1915,6 +1915,10 @@ impl Game {
             return;
         }
         let p = &self.players[&eid];
+        if p.gamemode != 3 && !p.sneaking && self.pick_berries(eid, b) {
+            return;
+        }
+        let p = &self.players[&eid];
         // doors / trapdoors / fence gates: a plain click toggles them (sneaking with an item in hand places instead)
         if p.gamemode != 3 && !(p.sneaking && p.inv[36 + p.held].count > 0) && self.use_block(b) {
             return;

@@ -325,7 +325,18 @@ impl Game {
         let n = s.name();
         let up = [b[0], b[1] + 1, b[2]];
         match n {
-            "wheat" | "carrots" | "potatoes" | "beetroots" | "torchflower_crop" => {
+            "torchflower_crop" => {
+                // one stage per bone meal (measured: age 0 -> 1)
+                let a: i32 = s.get("age").and_then(|v| v.parse().ok()).unwrap_or(0);
+                if a >= max_age(s) {
+                    return false;
+                }
+                if let Some(ns) = s.with("age", &(a + 1).to_string()) {
+                    self.set_block(b[0], b[1], b[2], ns.0);
+                }
+                true
+            }
+            "wheat" | "carrots" | "potatoes" | "beetroots" => {
                 let a: i32 = s.get("age").and_then(|v| v.parse().ok()).unwrap_or(0);
                 let m = max_age(s);
                 if a >= m {
@@ -348,18 +359,104 @@ impl Game {
                 }
                 true
             }
-            "oak_sapling" => {
+            _ if n.ends_with("_sapling") || n == "mangrove_propagule" => {
+                if n == "mangrove_propagule" && s.get("hanging") == Some("true") {
+                    return false;
+                }
                 if self.rng.gen::<f32>() < 0.45 {
                     if s.get("stage") == Some("0") {
                         if let Some(ns) = s.with("stage", "1") {
                             self.set_block(b[0], b[1], b[2], ns.0);
                         }
                     } else {
-                        self.grow_oak(b);
+                        match n {
+                            "oak_sapling" => self.grow_oak(b),
+                            "birch_sapling" => self.grow_blob_tree(b, "birch", 5),
+                            "spruce_sapling" => self.grow_spruce(b),
+                            // other kinds (2x2 / branching trees) are not grown yet: the stage stays at 1
+                            _ => {}
+                        }
                     }
                 }
                 true
             }
+            "sweet_berry_bush" => {
+                let a: i32 = s.get("age").and_then(|v| v.parse().ok()).unwrap_or(0);
+                if a >= 3 {
+                    return false;
+                }
+                if let Some(ns) = s.with("age", &(a + 1).to_string()) {
+                    self.set_block(b[0], b[1], b[2], ns.0);
+                }
+                true
+            }
+            "cocoa" => {
+                let a: i32 = s.get("age").and_then(|v| v.parse().ok()).unwrap_or(0);
+                if a >= 2 {
+                    return false;
+                }
+                if let Some(ns) = s.with("age", &(a + 1).to_string()) {
+                    self.set_block(b[0], b[1], b[2], ns.0);
+                }
+                true
+            }
+            // tall flowers drop a copy of themselves (measured: one item, the block stays)
+            "sunflower" | "lilac" | "rose_bush" | "peony" => {
+                if let Some(item) = registry_id(reg::ITEM, n) {
+                    self.drop_at_block(b, vec![(item, 1)]);
+                }
+                true
+            }
+            // pink petals / wildflowers: one more flower, a full patch drops one item
+            "pink_petals" | "wildflowers" => {
+                let a: i32 = s
+                    .get("flower_amount")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(1);
+                if a < 4 {
+                    if let Some(ns) = s.with("flower_amount", &(a + 1).to_string()) {
+                        self.set_block(b[0], b[1], b[2], ns.0);
+                    }
+                } else if let Some(item) = registry_id(reg::ITEM, n) {
+                    self.drop_at_block(b, vec![(item, 1)]);
+                }
+                true
+            }
+            "kelp" | "kelp_plant" => {
+                // grows one kelp cell into the water source above the top of the column
+                let mut top = b;
+                while BlockState(self.world.get_block(top[0], top[1] + 1, top[2]))
+                    .name()
+                    .starts_with("kelp")
+                {
+                    top[1] += 1;
+                }
+                let above = BlockState(self.world.get_block(top[0], top[1] + 1, top[2]));
+                if above.name() != "water" || above.get("level") != Some("0") {
+                    return false;
+                }
+                let age = BlockState(self.world.get_block(top[0], top[1], top[2]))
+                    .get("age")
+                    .and_then(|v| v.parse::<i32>().ok())
+                    .unwrap_or(0);
+                if let (Some(plant), Some(k)) = (
+                    bs("kelp_plant"),
+                    bs("kelp").and_then(|k| k.with("age", &(age + 1).min(25).to_string())),
+                ) {
+                    self.set_block(top[0], top[1], top[2], plant.0);
+                    self.set_block(top[0], top[1] + 1, top[2], k.0);
+                }
+                true
+            }
+            "moss_block" => {
+                if self.world.get_block(up[0], up[1], up[2]) != 0 {
+                    return false;
+                }
+                self.moss_bonemeal(b);
+                true
+            }
+            // huge mushroom growth is not implemented: the bone meal is used, nothing grows
+            "brown_mushroom" | "red_mushroom" => true,
             "short_grass" | "fern" => {
                 let tall = if n == "fern" {
                     "large_fern"
@@ -387,6 +484,106 @@ impl Game {
             }
             _ => false,
         }
+    }
+
+    /// Moss block: turns stone/dirt-like floor blocks within a few blocks into moss and grows moss vegetation on
+    /// some of them (approximation of vanilla's moss patch: radius 1-3 around, carpets / short + tall grass /
+    /// azaleas, measured outcome kinds only).
+    fn moss_bonemeal(&mut self, b: [i32; 3]) {
+        let moss = bs("moss_block").map(|s| s.0).unwrap_or(0);
+        let r = self.rng.gen_range(1..=3);
+        for dx in -r..=r {
+            for dz in -r..=r {
+                if (dx == -r || dx == r) && (dz == -r || dz == r) && self.rng.gen_range(0..2) == 0 {
+                    continue;
+                }
+                // the topmost replaceable block in the column near b's height
+                for dy in [1, 0, -1] {
+                    let p = [b[0] + dx, b[1] + dy, b[2] + dz];
+                    let here = BlockState(self.world.get_block(p[0], p[1], p[2]));
+                    let above = self.world.get_block(p[0], p[1] + 1, p[2]);
+                    let ok = matches!(
+                        here.name(),
+                        "stone"
+                            | "granite"
+                            | "diorite"
+                            | "andesite"
+                            | "tuff"
+                            | "deepslate"
+                            | "dirt"
+                            | "coarse_dirt"
+                            | "grass_block"
+                            | "podzol"
+                            | "rooted_dirt"
+                            | "mycelium"
+                            | "moss_block"
+                    );
+                    if !ok || above != 0 {
+                        continue;
+                    }
+                    if here.0 != moss {
+                        self.set_block(p[0], p[1], p[2], moss);
+                    }
+                    if self.rng.gen::<f32>() < 0.8 {
+                        let veg = match self.rng.gen_range(0..70) {
+                            0..=24 => "moss_carpet",
+                            25..=49 => "short_grass",
+                            50..=59 => "tall_grass",
+                            60..=66 => "azalea",
+                            _ => "flowering_azalea",
+                        };
+                        let a = [p[0], p[1] + 1, p[2]];
+                        if veg == "tall_grass" {
+                            if self.world.get_block(a[0], a[1] + 1, a[2]) == 0 {
+                                if let (Some(lo), Some(hi)) = (
+                                    bs(veg).and_then(|t| t.with("half", "lower")),
+                                    bs(veg).and_then(|t| t.with("half", "upper")),
+                                ) {
+                                    self.set_block(a[0], a[1], a[2], lo.0);
+                                    self.set_block(a[0], a[1] + 1, a[2], hi.0);
+                                }
+                            }
+                        } else if let Some(v) = bs(veg) {
+                            self.set_block(a[0], a[1], a[2], v.0);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Sweet berry bush picked by a use click (age 3 with anything in hand, age 2 unless holding bone meal):
+    /// 1-2 berries (+1 at age 3), back to age 1, sound block.sweet_berry_bush.pick_berries (measured: age 3 -> 3
+    /// berries, age 1, the bone meal kept).
+    pub(super) fn pick_berries(&mut self, eid: i32, b: [i32; 3]) -> bool {
+        let s = BlockState(self.world.get_block(b[0], b[1], b[2]));
+        if s.name() != "sweet_berry_bush" {
+            return false;
+        }
+        let a: i32 = s.get("age").and_then(|v| v.parse().ok()).unwrap_or(0);
+        let holding_meal = self
+            .players
+            .get(&eid)
+            .map(|p| {
+                reg::ITEM.get(p.inv[36 + p.held].item as usize).copied() == Some("bone_meal")
+                    && p.inv[36 + p.held].count > 0
+            })
+            .unwrap_or(false);
+        if a < 2 || (a == 2 && holding_meal) {
+            return false;
+        }
+        let n = 1 + self.rng.gen_range(0..2) + (a == 3) as i32;
+        if let Some(item) = registry_id(reg::ITEM, "sweet_berries") {
+            self.drop_at_block(b, vec![(item, n)]);
+        }
+        if let Some(ns) = s.with("age", "1") {
+            self.set_block(b[0], b[1], b[2], ns.0);
+        }
+        let pitch = 0.8 + self.rng.gen::<f32>() * 0.4;
+        let c = [b[0] as f64 + 0.5, b[1] as f64 + 0.5, b[2] as f64 + 0.5];
+        self.play_sound("block.sweet_berry_bush.pick_berries", 4, c, 1.0, pitch);
+        true
     }
 
     /// Random walks from the cell above a bone-mealed grass block: empty cells over grass get short
