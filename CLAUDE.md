@@ -11,7 +11,7 @@ of light levels — ARE allowed, each with a comment saying where/how it was mea
 
 Read NOTES.md for verified packet formats.
 
-## Status (updated 2026-11-28, daily cloud run)
+## Status (updated 2026-11-29, daily cloud run)
 - Done & working: crates/nbt, crates/data (tables generated from ./data at build time),
   crates/protocol (framing, compression, varints, NBT, text), crates/probe (joins a server and
   dumps packets; `basalt-probe proxy LISTEN TARGET DUMPDIR` logs both directions).
@@ -127,16 +127,20 @@ Next steps for a fresh session, in order (updated 2026-11-28 by the daily cloud 
 0. Shared-vanilla flakes: m5_undead_sun fixed (clears the weather first, 2026-11-26); m5_chicken_fall passes alone. Still
    seen under load: throw_pearl pearl_dz (Basalt 11.7-12.9 vs vanilla 12.8-13.0, tol 0.2 — noisy on both sides),
    items_tracking pos_packets_60t, m4_double_block_break (vanilla chickens lay eggs into the cells). Re-run alone before believing.
-   New 2026-11-28: m8_portal_travel's VANILLA run fails "arena chunks did not load" for bot c911m8portaltra (since ~20:00 WIB,
-   deterministic; a probe bot gets the chunks there; Basalt passes) — unexplained, look at what the vanilla server sends that
-   bot. Arena origins follow the spec index: append new scenarios at the END of the list in scenarios/mod.rs.
+   2026-11-28: m8_portal_travel's VANILLA run failed "arena chunks did not load" for bot c911m8portaltra. Likely cause: the
+   long-running vanilla server saved that bot in the Nether after an interrupted run; Ctx::arena now returns a bot found in
+   another dimension to the overworld first (2026-11-29, untested against that state — the fresh server passed). Its
+   travel_ticks_le_110 metric is wall-clock and flakes under load (vanilla 147 ticks once). Arena origins follow the spec
+   index: append new scenarios at the END of the list in scenarios/mod.rs.
 1. (done 2026-11-24 cloud session) agent branches merged.
 2. use_item: DONE for hoe/shovel/axe/shears/honeycomb/bone meal (tool_actions), buckets (tool_buckets), crossbow, fishing rod
    (2026-11-26); bow Power/Punch/Flame/Infinity, spectral + tipped arrows, crossbow Quick Charge/Multishot/Piercing, trident
-   Loyalty, milk/potion/honey drinking (2026-11-27: bow_enchants, crossbow_enchants, trident_loyalty, drink). Remaining:
-   firework rockets, trident Riptide/Channeling, endermites from pearls, egg variants, fishing hooks on entities + Luck of the
-   Sea, bone meal on other plants (other saplings, flowers, stems' fruit, berries, cocoa, kelp, moss), fish buckets, tipped
-   arrows kept in loaded crossbows (charged_projectiles stores only the item id).
+   Loyalty, milk/potion/honey drinking (2026-11-27: bow_enchants, crossbow_enchants, trident_loyalty, drink); firework
+   rockets from blocks, endermites from pearls, egg variants, bone meal on berries/cocoa/flowers/petals/kelp/moss/all saplings,
+   berry picking (2026-11-29: firework_rocket, endermite_pearls, throw_egg_variants, tool_actions bm_*). Remaining: trident
+   Riptide/Channeling (needs lightning), elytra + rocket boosting, crossbow rockets, fishing hooks on entities + Luck of the
+   Sea, fish buckets (no fish mobs), huge mushrooms from bone meal, 2x2/branching sapling trees (jungle, dark oak, acacia,
+   cherry, mangrove), tipped arrows kept in loaded crossbows (charged_projectiles stores only the item id).
 3. Water effects (client): splash/bubbles/sounds, lava, currents, Depth Strider, Dolphin's Grace, swim pose — needs the real
    client + oracle (extend `basalt-check client-water`); server: onlooker entity.player.splash not sent yet.
 4. Ask the user to play-test the fixes above (grass, pickups, chat, water, landing) in the real game — and now flowing water/lava.
@@ -211,7 +215,7 @@ Next steps for a fresh session, in order (updated 2026-11-28 by the daily cloud 
       /kill @e[type=..], /mobs [r] (debug). Mobs persist in <world>/entities.json. --no-spawning.
       XP orbs + /xp done (game/xporb.rs: mob kills by players and ores drop orbs that drift and are collected; vanilla XP model — level, float progress, gained-points counter; m5_xp_orbs + m5_xp_command match vanilla; client XP bar M7/xp_bar). Breeding done (game/breed.rs; m5_breeding matches vanilla: baby 3.3 s after feeding, 1-7 xp). Sheep eat grass (regrow wool; m5_sheep_eat_grass). Land animals avoid water (land-only wander targets, water path cost 8) and swim back to shore (float goal); m5_animals_avoid_water 0 % of samples in a lake vs vanilla 2.4 %, m5_animal_float, m5_chicken_fall match vanilla (2026-11-24). Missing: zombie reinforcements/drowned conversion,
       mob-vs-mob pushing, swimming AI beyond buoyancy, peaceful natural regen. /difficulty done (saved per world; mob/arrow/explosion damage scaling, starvation floor, peaceful removes + refuses monsters; m5_difficulty matches vanilla).
-- [~] M6 world logic (weather done: /weather + cycle + rain/thunder levels, scenario m6_weather matches vanilla; containers done: chests (single/double/trapped), barrels, furnace/blast furnace/smoker as block entities (server game/container.rs; Anvil-persisted, windows + click modes + lid events + smelting + XP; scenarios m6_chest_*, m6_double_chest, m6_barrel, m6_break_contents, m6_furnace_*, m6_blast_smoker, m6_container_persistence all match vanilla; client screens M7/chest + M7/furnace; falling blocks done (server game/falling.rs: sand/gravel/powder/anvils as falling_block entities, columns, torch → item, powder hardens; m6_falling_blocks matches vanilla incl. 24-tick 10-block drop; client draws them, M7/falling_block); random ticks done (server game/randomtick.rs + /gamerule random_tick_speed: crops, grass spread/decay, leaf decay, sugar cane, cactus, farmland, oak saplings; m6_random_ticks matches vanilla outcomes); ender chests done (per-player EnderItems, scenario m6_ender_chest); fluids done (2026-11-26, game/fluid.rs: scheduled water/lava ticks, levels/falling/slope finding/infinite sources/draining, washing away, obsidian/cobblestone/stone; items drift in currents; scenarios m6_fluids + m6_item_drift = vanilla; 2026-11-27: waterlogged blocks spread with face occlusion, bubble columns (block states), basalt generator; rules + gaps in NOTES.md 'Fluids'); 2026-11-28: fluid ticks saved in chunks (vanilla fluid_ticks) + m6_fluid_ticks_persist, bubble columns push items/mobs (m6_bubble_push = vanilla); todo: chest/furnace models in the client, current push on mobs, other block ticks, other sapling/tree kinds, stems, berries, ice/snow melt)
+- [~] M6 world logic (weather done: /weather + cycle + rain/thunder levels, scenario m6_weather matches vanilla; containers done: chests (single/double/trapped), barrels, furnace/blast furnace/smoker as block entities (server game/container.rs; Anvil-persisted, windows + click modes + lid events + smelting + XP; scenarios m6_chest_*, m6_double_chest, m6_barrel, m6_break_contents, m6_furnace_*, m6_blast_smoker, m6_container_persistence all match vanilla; client screens M7/chest + M7/furnace; falling blocks done (server game/falling.rs: sand/gravel/powder/anvils as falling_block entities, columns, torch → item, powder hardens; m6_falling_blocks matches vanilla incl. 24-tick 10-block drop; client draws them, M7/falling_block); random ticks done (server game/randomtick.rs + /gamerule random_tick_speed: crops, grass spread/decay, leaf decay, sugar cane, cactus, farmland, oak saplings; m6_random_ticks matches vanilla outcomes); ender chests done (per-player EnderItems, scenario m6_ender_chest); fluids done (2026-11-26, game/fluid.rs: scheduled water/lava ticks, levels/falling/slope finding/infinite sources/draining, washing away, obsidian/cobblestone/stone; items drift in currents; scenarios m6_fluids + m6_item_drift = vanilla; 2026-11-27: waterlogged blocks spread with face occlusion, bubble columns (block states), basalt generator; rules + gaps in NOTES.md 'Fluids'); 2026-11-28: fluid ticks saved in chunks (vanilla fluid_ticks) + m6_fluid_ticks_persist, bubble columns push items/mobs (m6_bubble_push = vanilla); 2026-11-29: random ticks for stems (fruit), berries, cocoa, kelp, torchflower, birch/spruce saplings, ice/snow melt (m6_random_ticks_plants = vanilla); todo: chest/furnace models in the client, current push on mobs, other block ticks, 2x2/branching sapling trees, attached stems reverting)
 - [~] M7 client parity (19/19 tools/client-scenarios.sh, 2026-11-23; asset grid 0 problems; input parity vs the real client:
       `basalt-check client-input` 0 divergences (oracle scripted-input channel, tools/oracle-mod Control.java, port 25789);
       done: held item + equip anim, item name above hotbar, break/dig particles, menus like vanilla (blurred world /
@@ -478,3 +482,27 @@ The old `tools/*.sh` scripts are thin wrappers around the same tasks, so existin
   without exploding; bubble-column push on mobs uses the item rule unmeasured.
 - Open: m8_portal_travel vanilla-side "arena chunks did not load" (see Next steps 0), dragon fight, endermen, eye of ender.
 
+
+### 2026-11-29 (Sun) — daily cloud run (scheduled; owner away until Mon 30 Nov)
+- Setup as in "Daily cloud runs" (Java 21 preinstalled; installed openjdk-25 + update-alternatives, extract-data, vanilla/srv, setsid).
+- Merged to main (all new scenarios = vanilla 26.2 over the wire):
+  - 15acd24 egg variants: blue / brown eggs hatch cold / warm chickens — chicken metadata 18, serializer 30 (NOTES' old "19 / ser 31"
+    was out of date); cold/warm chickens lay blue/brown eggs; scenario throw_egg_variants. Harness: Ctx::arena brings a bot saved
+    in another dimension back to the overworld first (likely cause of the m8_portal_travel vanilla "arena chunks" failure).
+  - 2be3f6f firework rockets used on blocks (game/firework.rs: spawn point, acceleration, lifetime, entity_event 17, block hits,
+    star damage, launch sound) + the fireworks item component (wire, NBT, /give, player files); scenario firework_rocket.
+  - 1414fb2 bone meal on berry bushes, cocoa, tall flowers, pink petals/wildflowers, torchflower, kelp, moss, every sapling kind
+    (birch blob tree, approximate spruce); berry picking by clicking; tool_actions bm_* cases (20).
+  - c522ef1 endermites: 5 % of pearl landings, at the thrower's pre-teleport spot (MobKind::Endermite); scenario endermite_pearls.
+  - c5b63ca random ticks: stems set fruit (attached stems), berries, cocoa, torchflower -> flower, kelp, birch/spruce saplings,
+    ice/snow melt beside light; scenario m6_random_ticks_plants.
+- Checks: cargo test (server, check) green; clippy: no new lints in touched code; gate `basalt-check --filter Items,M6,M8,M4 --diff
+  --jobs 2` (1260 s): 186 results, 6 failed — throw_pearl (Basalt, passes 7/7 alone before and after the changes), throw_hit_mob
+  (vanilla side), tool_buckets empty_water_on_water (passes alone), m6_random_ticks_plants (vanilla pumpkin needed > 40 s: wait
+  raised to 80 s, passes). M5 --diff: only the known m5_chicken_fall vanilla flake.
+- Decisions made on the owner's behalf: rockets keep only flight duration + star count (stars written back as plain small balls);
+  firework line-of-sight uses the explosion exposure rays; endermite stats/lifetime/xp are wiki values (only health measured);
+  birch/spruce trees from saplings are simple shapes (not block-exact, only "grew" is compared); moss bone meal is an approximate
+  patch; mushrooms take bone meal without growing; chicken variants are persisted as registry ids.
+- Open: elytra (rocket boosting), Riptide/Channeling (lightning), huge mushrooms + 2x2/branching sapling trees, attached stems
+  reverting, current push on mobs, End dragon fight, redstone (Fable session), villagers; see "Next steps".

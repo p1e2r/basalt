@@ -1570,7 +1570,8 @@ pub fn random_ticks_plants(ctx: &mut Ctx) -> Result<()> {
     bot.cmd_reply("gamerule random_tick_speed 1000")?;
     let t0 = std::time::Instant::now();
     let mut first: [Option<f32>; 9] = [None; 9];
-    while t0.elapsed() < Duration::from_secs(40) && first.iter().any(|f| f.is_none()) {
+    // (vanilla pumpkins took 15-40+ s at speed 1000: a 40 s limit missed one)
+    while t0.elapsed() < Duration::from_secs(80) && first.iter().any(|f| f.is_none()) {
         bot.wait_ticks(5);
         let s = bot.st();
         let now = t0.elapsed().as_secs_f32();
