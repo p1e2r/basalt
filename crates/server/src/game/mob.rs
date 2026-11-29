@@ -198,6 +198,9 @@ pub struct Mob {
     pub last_player_hit: Option<(i32, u64)>,
     pub ai: Ai,
     pub egg_timer: u32,
+    /// chicken_variant registry id when not the default temperate one (metadata 18, serializer 30; vanilla
+    /// sends nothing for temperate chickens — measured 2026-11-29, scenario throw_egg_variants)
+    pub variant: Option<i32>,
     /// breeding: love ticks left, ticks spent near the partner, cooldown, who fed it, baby growth
     pub love: u32,
     pub love_with: u32,
@@ -280,6 +283,7 @@ impl Mob {
                 ..Default::default()
             },
             egg_timer: 6000,
+            variant: None,
             ambient_timer: 0,
             step_dist: 0.0,
             sent_pos: pos,
@@ -392,6 +396,11 @@ impl Mob {
                     w.u8(18).varint(8).bool(true);
                 }
             }
+            MobKind::Chicken => {
+                if let Some(v) = self.variant {
+                    w.u8(18).varint(30).varint(v);
+                }
+            }
             MobKind::Skeleton => {
                 if self.ai.draw.is_some() {
                     w.u8(8).varint(0).u8(1);
@@ -454,7 +463,7 @@ impl Mob {
 
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!({ "kind": self.kind.name(), "uuid": self.uuid.to_string(), "pos": self.pos, "yaw": self.yaw, "health": self.health,
-            "baby": self.baby, "color": self.sheep_color, "sheared": self.sheared, "persistent": self.persistent, "no_ai": self.no_ai, "age": self.age, "grow": self.grow, "breed_cooldown": self.breed_cooldown })
+            "baby": self.baby, "color": self.sheep_color, "sheared": self.sheared, "persistent": self.persistent, "no_ai": self.no_ai, "age": self.age, "grow": self.grow, "breed_cooldown": self.breed_cooldown, "variant": self.variant })
     }
     pub fn from_json(eid: i32, v: &serde_json::Value) -> Option<Mob> {
         let kind = MobKind::from_name(v["kind"].as_str()?)?;
@@ -481,6 +490,7 @@ impl Mob {
         m.persistent = v["persistent"].as_bool().unwrap_or(false);
         m.no_ai = v["no_ai"].as_bool().unwrap_or(false);
         m.age = v["age"].as_u64().unwrap_or(0);
+        m.variant = v["variant"].as_i64().map(|v| v as i32);
         Some(m)
     }
 }

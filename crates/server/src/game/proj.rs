@@ -498,10 +498,17 @@ impl Game {
                 if a.kind == PKind::Egg && self.rng.gen_range(0..8) == 0 {
                     let n = if self.rng.gen_range(0..32) == 0 { 4 } else { 1 };
                     let (yaw, _) = a.rot();
+                    // blue eggs hatch cold chickens, brown eggs warm ones (throw_egg_variants = vanilla)
+                    let variant = match reg::ITEM.get(a.item.item as usize).copied() {
+                        Some("blue_egg") => self.chicken_variant("cold"),
+                        Some("brown_egg") => self.chicken_variant("warm"),
+                        _ => None,
+                    };
                     for _ in 0..n {
                         self.spawn_mob(MobKind::Chicken, a.hit_pos, yaw, |m| {
                             m.baby = true;
                             m.grow = 0;
+                            m.variant = variant;
                         });
                     }
                 }
@@ -563,6 +570,13 @@ impl Game {
                 self.untrack(id);
             }
         }
+    }
+
+    /// chicken_variant registry id for a non-default variant ("cold" / "warm").
+    pub(super) fn chicken_variant(&self, name: &str) -> Option<i32> {
+        self.sh
+            .registries
+            .id("minecraft:chicken_variant", &format!("minecraft:{name}"))
     }
 
     /// Zero-damage projectile hit on a mob: damage event, knockback, hurt sound (vertical push 0).

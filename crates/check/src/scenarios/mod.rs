@@ -152,4 +152,5 @@ pub static ALL: &[Spec] = &[
     spec!("M8", "m8_end_crystals", m8::end_crystals, Flat, Both, true, "end crystals: one per spike top (positions), end_crystal item spawns one on obsidian (not stone), hitting it explodes (power 6 crater, obsidian kept)"),
     spec!("M6", "m6_fluid_ticks_persist", fluids::fluid_ticks_persist, FlatOnDisk, BasaltOnly, false, "pending fluid ticks survive a restart (chunk fluid_ticks): lava set just before stopping and water mid-spread keep spreading"),
     spec!("M6", "m6_bubble_push", fluids::bubble_push, Flat, Both, true, "items in bubble columns: pushed up to the surface over soul sand, dragged to the floor over magma (positions after 20/40 ticks)"),
+    spec!("Items", "throw_egg_variants", throw::throw_egg_variants, Flat, Both, true, "blue / brown eggs hatch cold / warm chickens (metadata 18 chicken_variant), plain eggs temperate"),
 ];

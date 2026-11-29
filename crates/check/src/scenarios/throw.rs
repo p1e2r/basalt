@@ -1620,3 +1620,71 @@ pub fn trident_loyalty(ctx: &mut Ctx) -> Result<()> {
     }
     Ok(())
 }
+
+/// Blue / brown eggs hatch cold / warm chickens (chicken metadata 18 = chicken_variant registry id, serializer 30); plain eggs hatch temperate chickens.
+pub fn throw_egg_variants(ctx: &mut Ctx) -> Result<()> {
+    let (bot, _o) = box_arena(ctx, 4, "survival")?;
+    let mut out = Vec::new();
+    for egg in ["egg", "blue_egg", "brown_egg"] {
+        let t0 = Instant::now();
+        let mut thrown = 0;
+        while thrown < 64 {
+            if bot.st().count(egg) == 0 {
+                give(&bot, egg, 16)?;
+            }
+            hold(&bot, egg)?;
+            bot.use_item();
+            thrown += 1;
+            bot.wait_ticks(2);
+        }
+        bot.wait_ticks(10);
+        let vars: Vec<i32> = {
+            let s = bot.st();
+            s.entities
+                .values()
+                .chain(s.removed.iter())
+                .filter(|e| e.kind == "chicken" && e.added >= t0)
+                .map(|e| match e.meta.get(&18) {
+                    Some(Meta::Int(v)) => *v,
+                    _ => -1,
+                })
+                .collect()
+        };
+        if std::env::var("EGG_DEBUG").is_ok() {
+            let s = bot.st();
+            for e in s
+                .entities
+                .values()
+                .filter(|e| e.kind == "chicken" && e.added >= t0)
+            {
+                eprintln!("{egg} chicken meta {:?}", e.meta);
+            }
+        }
+        let mut distinct = vars.clone();
+        distinct.sort();
+        distinct.dedup();
+        ctx.note(format!(
+            "{egg}: {} chickens, variants {distinct:?}",
+            vars.len()
+        ));
+        if vars.is_empty() {
+            bail!("no chickens from 64 {egg}s");
+        }
+        // one variant per egg kind; -1 = not sent (temperate)
+        ctx.metric(
+            &format!("{egg}_one_variant"),
+            (distinct.len() == 1) as u8 as f64,
+            0.0,
+        );
+        ctx.metric(&format!("{egg}_variant"), distinct[0] as f64, 0.0);
+        out.push(distinct[0]);
+        bot.cmd_reply("kill @e[type=minecraft:chicken,distance=..20]")?;
+        bot.wait_ticks(5);
+    }
+    ctx.metric(
+        "variants_distinct",
+        (out[0] != out[1] && out[1] != out[2] && out[0] != out[2]) as u8 as f64,
+        0.0,
+    );
+    Ok(())
+}

@@ -422,7 +422,13 @@ impl Game {
                 m.egg_timer -= 1;
             } else {
                 m.egg_timer = self.rng.gen_range(6000..12000);
-                if let Some(egg) = registry_id(reg::ITEM, "egg") {
+                // cold chickens lay blue eggs, warm ones brown eggs
+                let egg_name = match m.variant {
+                    Some(v) if Some(v) == self.chicken_variant("cold") => "blue_egg",
+                    Some(v) if Some(v) == self.chicken_variant("warm") => "brown_egg",
+                    _ => "egg",
+                };
+                if let Some(egg) = registry_id(reg::ITEM, egg_name) {
                     let p = m.pos;
                     self.spawn_item(
                         p,

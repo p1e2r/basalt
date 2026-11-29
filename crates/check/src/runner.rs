@@ -183,6 +183,25 @@ impl Ctx {
         let o = self.arena_origin();
         self.gamemode(bot, "creative")?;
         bot.fly(true);
+        // a bot whose saved player data left it in another dimension (an earlier run on the long-running
+        // vanilla server stopped mid-travel) would wait for overworld arena chunks in the nether/End
+        if !bot.st().dim.is_empty() && bot.st().dim != "minecraft:overworld" {
+            let r = bot.st().respawns;
+            bot.cmd(&format!(
+                "execute in minecraft:overworld run tp @s {} {} {}",
+                o[0] as f64 + sx as f64 / 2.0,
+                o[1] + 3,
+                o[2] as f64 + sz as f64 / 2.0
+            ));
+            if !bot.wait_until(Duration::from_secs(10), |s| {
+                s.respawns > r && s.dim == "minecraft:overworld"
+            }) {
+                bail!(
+                    "bot stuck in {} (could not return to the overworld)",
+                    bot.st().dim
+                );
+            }
+        }
         bot.tp([
             o[0] as f64 + sx as f64 / 2.0,
             (o[1] + 3) as f64,

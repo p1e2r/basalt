@@ -294,12 +294,20 @@ pub fn read_meta(r: &mut Reader) -> Vec<(u8, Meta)> {
                     r.varint()?;
                     Meta::Other
                 }
+                // registry-holder variant: chicken index 18 uses serializer 30 (measured on vanilla 26.2,
+                // 2026-11-29); raw varint registry id
+                30 => Meta::Int(r.varint()?),
                 _ => return Err(anyhow!("serializer {ser}")),
             })
         })();
         match v {
             Ok(m) => out.push((idx, m)),
-            Err(_) => break,
+            Err(e) => {
+                if std::env::var("META_DEBUG").is_ok() {
+                    eprintln!("meta parse stopped at index {idx}: {e}");
+                }
+                break;
+            }
         }
     }
     out
