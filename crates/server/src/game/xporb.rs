@@ -52,6 +52,7 @@ pub fn mob_xp(kind: &str, rng: &mut impl Rng) -> i32 {
     match kind {
         "cow" | "pig" | "sheep" | "chicken" => rng.gen_range(1..=3),
         "zombie" | "skeleton" | "creeper" | "spider" => 5,
+        "endermite" => 3,
         _ => 0,
     }
 }

@@ -154,4 +154,5 @@ pub static ALL: &[Spec] = &[
     spec!("M6", "m6_bubble_push", fluids::bubble_push, Flat, Both, true, "items in bubble columns: pushed up to the surface over soul sand, dragged to the floor over magma (positions after 20/40 ticks)"),
     spec!("Items", "throw_egg_variants", throw::throw_egg_variants, Flat, Both, true, "blue / brown eggs hatch cold / warm chickens (metadata 18 chicken_variant), plain eggs temperate"),
     spec!("Items", "firework_rocket", throw::firework_rocket, Flat, Both, true, "firework rockets used on a block: spawn point, rise, explosion after 10 x (flight + 1) + random ticks, launch sound, used up; nothing in the air without an elytra"),
+    spec!("Items", "endermite_pearls", throw::endermite_pearls, Flat, Both, true, "ender pearls bring an endermite now and then (5 %): count over 80 creative throws, spawn point, health"),
 ];

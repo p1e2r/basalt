@@ -19,9 +19,10 @@ pub enum MobKind {
     Pig,
     Sheep,
     Chicken,
+    Endermite,
 }
 
-pub const ALL_KINDS: [MobKind; 8] = [
+pub const ALL_KINDS: [MobKind; 9] = [
     MobKind::Zombie,
     MobKind::Skeleton,
     MobKind::Creeper,
@@ -30,6 +31,7 @@ pub const ALL_KINDS: [MobKind; 8] = [
     MobKind::Pig,
     MobKind::Sheep,
     MobKind::Chicken,
+    MobKind::Endermite,
 ];
 
 pub struct Stats {
@@ -55,6 +57,7 @@ impl MobKind {
             MobKind::Pig => "pig",
             MobKind::Sheep => "sheep",
             MobKind::Chicken => "chicken",
+            MobKind::Endermite => "endermite",
         }
     }
     pub fn from_name(n: &str) -> Option<MobKind> {
@@ -71,6 +74,7 @@ impl MobKind {
             MobKind::Pig => "Pig",
             MobKind::Sheep => "Sheep",
             MobKind::Chicken => "Chicken",
+            MobKind::Endermite => "Endermite",
         }
     }
     pub fn stats(self) -> Stats {
@@ -92,12 +96,18 @@ impl MobKind {
             MobKind::Pig => s(0.9, 0.9, 10.0, 0.25, 0.0, 16.0, 0.765),
             MobKind::Sheep => s(0.9, 1.3, 8.0, 0.23, 0.0, 16.0, 1.235),
             MobKind::Chicken => s(0.4, 0.7, 4.0, 0.25, 0.0, 16.0, 0.644),
+            // health 8 measured (endermite_pearls); speed / attack / size from the wiki
+            MobKind::Endermite => s(0.4, 0.3, 8.0, 0.25, 2.0, 16.0, 0.13),
         }
     }
     pub fn hostile(self) -> bool {
         matches!(
             self,
-            MobKind::Zombie | MobKind::Skeleton | MobKind::Creeper | MobKind::Spider
+            MobKind::Zombie
+                | MobKind::Skeleton
+                | MobKind::Creeper
+                | MobKind::Spider
+                | MobKind::Endermite
         )
     }
     pub fn undead(self) -> bool {

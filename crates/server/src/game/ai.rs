@@ -211,6 +211,10 @@ impl Game {
         if m.pos[1] < basalt_world::MIN_Y as f64 - 64.0 {
             return false;
         }
+        // endermites vanish after 2400 ticks unless persistent (wiki; not measured)
+        if m.kind == MobKind::Endermite && !m.persistent && m.age > 2400 {
+            return false;
+        }
         // ---- despawning (hostiles only; animals and named/persistent mobs stay)
         if m.kind.hostile() && !m.persistent {
             let near = self

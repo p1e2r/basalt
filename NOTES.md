@@ -846,6 +846,10 @@ rand(6) + rand(7); entity_event 17 then removed; hitting a block explodes at onc
 (5 + 2 x stars) x sqrt((5 - d) / 5) "fireworks" damage within 5 blocks. Item component fireworks = varint flight_duration,
 list of explosions (varint shape, int colours, int fade colours, bool trail, bool twinkle); flight 1 without explosions is the
 default and not sent. Basalt keeps only flight + the star count. Not done: elytra boosting, crossbow rockets, explosion shapes.
+Endermites from pearls (2026-11-29, scenario endermite_pearls, = vanilla): 1-4 of 80 creative pearl landings bring an
+endermite (5 %), spawned exactly at the thrower's position before the teleport, health 8; it attacks a survival player
+(mob_attack). Basalt: MobKind::Endermite (0.4 x 0.3, speed 0.25, attack 2, 3 xp, gone after 2400 ticks unless persistent —
+wiki values, not measured), generic hostile melee AI.
 ## Water effects (client-water, 2026-11-24)
 Measured with the oracle mod's fx log (FxParticleMixin / FxSoundMixin: the client's local particles/sounds in the packet log; test-only) and an onlooker bot on vanilla (env_water_effects):
 - The server sends only `entity.player.splash` (cat 7, at the player, volume 0.2 x speed) to OTHER players; no particles, and nothing to the swimmer. The real client plays everything itself. (Basalt server does not yet send the onlooker splash.)

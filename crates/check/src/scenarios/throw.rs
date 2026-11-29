@@ -1906,7 +1906,7 @@ pub fn firework_rocket(ctx: &mut Ctx) -> Result<()> {
         (dmg.as_deref() == Some("fireworks")) as u8 as f64,
         0.0,
     );
-    bot.cmd_reply(&format!("kill @e[type=minecraft:cow,distance=..20]"))?;
+    bot.cmd_reply("kill @e[type=minecraft:cow,distance=..20]")?;
     setblock(&bot, [floor[0], ARENA_Y + 3, floor[2]], "air")?;
     // in the air, no elytra: nothing launched, rocket kept
     bot.cmd_reply("clear @s minecraft:firework_rocket")?;
@@ -1926,5 +1926,87 @@ pub fn firework_rocket(ctx: &mut Ctx) -> Result<()> {
         (bot.st().count("firework_rocket") == 1) as u8 as f64,
         0.0,
     );
+    Ok(())
+}
+
+/// Ender pearls sometimes (5 %) bring an endermite: count over many creative throws, where it appears (the thrower's
+/// position before the teleport, or the landing point), its health and metadata.
+pub fn endermite_pearls(ctx: &mut Ctx) -> Result<()> {
+    let (bot, _o) = box_arena(ctx, 10, "creative")?;
+    let start = bot.st().pos();
+    let t0 = Instant::now();
+    let n = 80;
+    let mut throws: Vec<(Instant, [f64; 3])> = Vec::new();
+    for _ in 0..n {
+        if bot.st().count("ender_pearl") == 0 {
+            give(&bot, "ender_pearl", 16)?;
+        }
+        hold(&bot, "ender_pearl")?;
+        let from = bot.st().pos();
+        let t = throw(&bot, "ender_pearl", 50.0)?;
+        bot.wait_until(Duration::from_secs(3), |s| {
+            s.teleports.iter().any(|x| x.0 >= t)
+        });
+        throws.push((t, from));
+        bot.wait_ticks(2);
+        bot.tp(start)?;
+        bot.wait_ticks(16);
+    }
+    bot.wait_ticks(5);
+    let mites: Vec<crate::bot::Entity> = {
+        let s = bot.st();
+        s.entities
+            .values()
+            .chain(s.removed.iter())
+            .filter(|e| e.kind == "endermite" && e.added >= t0)
+            .cloned()
+            .collect()
+    };
+    ctx.note(format!("{} endermites from {n} pearls", mites.len()));
+    ctx.metric("mites_in_range", (mites.len() <= 14) as u8 as f64, 0.0);
+    for m in mites.iter().take(3) {
+        let rel = [
+            m.spawn_pos[0] - start[0],
+            m.spawn_pos[1] - start[1],
+            m.spawn_pos[2] - start[2],
+        ];
+        ctx.note(format!(
+            "endermite at {rel:.2?} from the throw spot, meta {:?}",
+            m.meta
+        ));
+    }
+    if let Some(m) = mites.first() {
+        let d = ((m.spawn_pos[0] - start[0]).powi(2) + (m.spawn_pos[2] - start[2]).powi(2)).sqrt();
+        ctx.metric("mite_at_throw_spot", (d < 0.5) as u8 as f64, 0.0);
+        ctx.metric(
+            "mite_health",
+            match m.meta.get(&9) {
+                Some(Meta::Float(h)) => *h as f64,
+                _ => -1.0,
+            },
+            0.01,
+        );
+    }
+    ctx.metric("mites_seen", (!mites.is_empty()) as u8 as f64, 0.0);
+    bot.cmd_reply("kill @e[type=minecraft:endermite]")?;
+    // an endermite next to a survival player attacks it (mob_attack)
+    bot.wait_ticks(25);
+    ctx.gamemode(&bot, "survival")?;
+    let t1 = Instant::now();
+    bot.cmd_reply(&format!(
+        "summon minecraft:endermite {:.2} {} {:.2}",
+        start[0],
+        Y,
+        start[2] + 2.5
+    ))?;
+    let hit = bot.wait_until(Duration::from_secs(6), |s| {
+        s.damage.iter().any(|(t, k)| *t >= t1 && k == "mob_attack")
+    });
+    ctx.note(format!(
+        "damage kinds near an endermite: {:?}",
+        damage_kinds(&bot, t1)
+    ));
+    ctx.metric("mite_attacks", hit as u8 as f64, 0.0);
+    bot.cmd_reply("kill @e[type=minecraft:endermite]")?;
     Ok(())
 }
